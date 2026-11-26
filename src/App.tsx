@@ -16,6 +16,7 @@ import { WorkOrderDetailScreen } from './screens/workOrders/WorkOrderDetailScree
 import { WorkOrdersScreen } from './screens/workOrders/WorkOrdersScreen';
 import { DukkanSec } from './giris/DukkanSec';
 import { GirisEkrani } from './giris/GirisEkrani';
+import { MusteriBekleme } from './giris/MusteriBekleme';
 import { OturumSaglayici, useOturum } from './giris/oturum';
 import { FeedbackProvider } from './ui/feedback';
 import { TabBar } from './ui/Layout';
@@ -70,8 +71,7 @@ function OturumKapisi() {
     case 'dukkan_sec':
       return <DukkanSec uyelikler={oturum.uyelikler} />;
     case 'musteri':
-      // Müşteri ana ekranı Task 9'da gelir
-      return <p className={s.bekle}>Müşteri ekranı çok yakında.</p>;
+      return <MusteriBekleme kayitlar={oturum.kayitlar} />;
     case 'girissiz':
       return <GirisEkrani uyari={oturum.uyari} oturumVar={oturum.oturumVar} />;
   }

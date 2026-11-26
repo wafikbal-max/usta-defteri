@@ -27,3 +27,65 @@ create or replace function musteri_kayitlarim() returns jsonb
     join dukkanlar d on d.id = m.dukkan_id
    where m.id in (select benim_musteri_kayitlarim() union select bekleyen_kayitlarim())
 $$;
+
+-- =====================================================================
+-- Davet kodu deneme sınırı (yalnız service_role / Edge Function)
+-- Telefon başına 15 dakikada en çok 5 deneme; sınır kontrolü Edge Function'da (mantik.ts)
+-- =====================================================================
+create table if not exists davet_denemeleri (
+  id bigint generated always as identity primary key,
+  telefon text not null,
+  zaman timestamptz not null default now()
+);
+create index if not exists davet_denemeleri_telefon_zaman on davet_denemeleri (telefon, zaman);
+alter table davet_denemeleri enable row level security;
+-- Politika yok: yalnız security definer fonksiyonlar yazar/okur
+revoke all on davet_denemeleri from anon, authenticated;
+
+-- Denemeyi yazar, bu telefonun son 15 dakikadaki deneme sayısını (bu deneme dahil) döner
+create or replace function davet_denemesi_kaydet(p_telefon text) returns int
+  language plpgsql security definer set search_path = public as $$
+declare v_sayi int;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  -- Aynı telefonla eşzamanlı istekler sırayla sayılır (paralel denemeyle sınır aşılamaz)
+  perform pg_advisory_xact_lock(hashtextextended('davet_denemesi:' || p_telefon, 0));
+  delete from davet_denemeleri where zaman < now() - interval '24 hours';
+  insert into davet_denemeleri (telefon) values (p_telefon);
+  select count(*)::int into v_sayi from davet_denemeleri
+   where telefon = p_telefon and zaman > now() - interval '15 minutes';
+  return v_sayi;
+end $$;
+
+-- Kodu TÜKETMEDEN geçerli mi bakar (davet_kullan ile aynı eşleşme kuralı)
+create or replace function davet_kontrol(p_telefon text, p_kod text) returns boolean
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  return exists (select 1 from davetler d2 join musteriler m on m.id = d2.musteri_id
+                  where m.telefon = p_telefon and m.kayit_durumu = 'aktif'
+                    and d2.kullanildi is null and d2.son_kullanma > now()
+                    and d2.kod_ozeti = davet_kod_ozeti(d2.musteri_id, p_kod));
+end $$;
+
+-- Hesap kurtarmada eski oturumları kapatır (yenileme belirteçleri + oturumlar)
+-- auth.refresh_tokens.user_id Supabase'de metin (varchar): iki tarafı da metin olarak karşılaştır
+create or replace function hesap_oturumlarini_kapat(p_kullanici uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  if p_kullanici is null then return; end if;
+  delete from auth.refresh_tokens where user_id::text = p_kullanici::text;
+  delete from auth.sessions where user_id::text = p_kullanici::text;
+end $$;
+
+-- E-postaya göre hesap kimliği (Edge Function: davet ile hesap var mı?). Admin API'de e-postayla arama yok;
+-- listUsers tüm kullanıcıları sayfa sayfa indirir. Yoksa null.
+create or replace function hesap_kimligi_bul(p_eposta text) returns uuid
+  language plpgsql stable security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  select id into v_id from auth.users where lower(email) = lower(p_eposta) limit 1;
+  return v_id;
+end $$;

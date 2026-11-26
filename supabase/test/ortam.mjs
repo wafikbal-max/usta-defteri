@@ -16,6 +16,9 @@ export async function kur() {
     create schema extensions; create extension pgcrypto schema extensions;
     create schema auth;
     create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb default '{}'::jsonb);
+    -- Oturum taslakları (Supabase'de sessions.user_id uuid, refresh_tokens.user_id varchar)
+    create table auth.sessions (id uuid primary key, user_id uuid not null);
+    create table auth.refresh_tokens (id bigint generated always as identity primary key, user_id varchar(255), token text);
     create function auth.jwt() returns jsonb language sql stable as
       $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub','')::uuid $$;

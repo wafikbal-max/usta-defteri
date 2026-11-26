@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { Field, TextInput } from '../ui/Fields';
 import { supabase } from './istemci';
+import { MusteriGirisi } from './MusteriGirisi';
 import { girisHatasiniCevir, useOturum } from './oturum';
 import s from './giris.module.css';
 
@@ -44,18 +45,7 @@ export function GirisEkrani({ uyari, oturumVar }: { uyari?: string; oturumVar?: 
     );
   }
 
-  if (secim === 'musteri') {
-    // Müşteri girişi (davet kodu) Task 9'da gelir
-    return (
-      <div className={s.sayfa}>
-        <h1 className={s.baslik}>Müşteri girişi</h1>
-        <p className={s.alt}>Çok yakında.</p>
-        <Button block onClick={() => setSecim(null)}>
-          Geri
-        </Button>
-      </div>
-    );
-  }
+  if (secim === 'musteri') return <MusteriGirisi geri={() => setSecim(null)} />;
 
   return (
     <div className={s.sayfa}>

@@ -47,6 +47,23 @@ export function girisHatasiniCevir(mesaj: string): string {
   return 'Giriş yapılamadı. Tekrar deneyin.';
 }
 
+/** Müşteri girişi (davet-kullan hata anahtarı ya da Supabase giriş hatası) → Türkçe metin */
+export function musteriHatasiniCevir(kodVeyaMesaj: string): string {
+  switch (kodVeyaMesaj) {
+    case 'davet_gecersiz':
+      return 'Kod ya da telefon yanlış. Ustanızdan yeni kod isteyin.';
+    case 'cok_deneme':
+      return 'Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.';
+    case 'sifre_kisa':
+      return 'Şifre en az 8 karakter olmalı.';
+    case 'telefon_gecersiz':
+      return 'Telefon numarası geçersiz.';
+  }
+  if (/Invalid login credentials/i.test(kodVeyaMesaj)) return 'Telefon ya da şifre yanlış.';
+  if (/Failed to fetch|NetworkError|Load failed|FunctionsFetchError/i.test(kodVeyaMesaj)) return 'Bağlantı yok.';
+  return 'Giriş yapılamadı. Tekrar deneyin.';
+}
+
 export interface OturumRpc {
   cagir<T>(fonksiyon: string): Promise<T>;
 }
