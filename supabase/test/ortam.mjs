@@ -1,0 +1,62 @@
+// Supabase benzeri test ortamı (PGlite). Canlı veritabanına dokunmaz.
+// sema.sql → guvenlik.sql → islemler.sql iki kez çalıştırılır (tekrar çalıştırılabilirlik testi).
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const kok = fileURLToPath(new URL('..', import.meta.url)); // supabase/
+const oku = (f) => readFileSync(`${kok}/${f}`, 'utf8');
+export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'izinler.sql'];
+
+export async function kur() {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    create schema extensions; create extension pgcrypto schema extensions;
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb default '{}'::jsonb);
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub','')::uuid $$;
+    create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;
+    grant usage on schema auth, extensions to anon, authenticated, service_role;
+    grant execute on all functions in schema auth to anon, authenticated, service_role;
+    grant execute on all functions in schema extensions to anon, authenticated, service_role;
+    create publication supabase_realtime;
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+    grant usage on schema public to anon, authenticated, service_role;
+  `);
+  await db.exec(`set search_path = public, extensions;`);
+  for (let i = 0; i < 2; i++) for (const f of SQL_DOSYALARI) await db.exec(oku(f));
+  await db.exec('reset role');
+
+  let gecen = 0, kalan = 0;
+  const q = async (sql, p) => (await db.query(sql, p)).rows;
+
+  async function rolle(rol, claims, sql, params) {
+    await db.exec('reset role');
+    await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims ? JSON.stringify(claims) : '']);
+    await db.exec(`set role ${rol}`);
+    try { return { rows: (await db.query(sql, params)).rows }; }
+    catch (e) { return { hata: e.message }; }
+    finally { await db.exec('reset role'); await db.query(`select set_config('request.jwt.claims', '', false)`); }
+  }
+
+  return {
+    db,
+    q,
+    /** authenticated kullanıcı olarak çalıştır; id null ise giriş yapmamış authenticated */
+    olarak: (id, sql, p) => rolle('authenticated', id ? { sub: id, role: 'authenticated' } : { role: 'authenticated' }, sql, p),
+    anon: (sql, p) => rolle('anon', { role: 'anon' }, sql, p),
+    servis: (sql, p) => rolle('service_role', { role: 'service_role' }, sql, p),
+    kullaniciEkle: (id, email = null) => q(`insert into auth.users (id, email) values ($1, $2) on conflict do nothing`, [id, email]),
+    sonuc(ad, ok, ek = '') { ok ? gecen++ : kalan++; console.log(`${ok ? 'OK  ' : 'HATA'} ${ad}${!ok && ek ? ' — ' + ek : ''}`); },
+    bitir() { console.log(`${gecen} geçti, ${kalan} başarısız`); process.exit(kalan ? 1 : 0); },
+  };
+}
+
+/** Bir sonucun hata ya da boş olduğunu kontrol eder (RLS bazen hata, bazen 0 satır döndürür) */
+export const engellendi = (r) => !!r.hata || (r.rows?.length ?? 0) === 0;

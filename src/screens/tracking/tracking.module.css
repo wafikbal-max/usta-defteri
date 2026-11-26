@@ -1,0 +1,321 @@
+/* Müşteri takip sayfası: sade, tek kolon, menüsüz */
+
+.page {
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.main {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ustaBar {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: #1c2027;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+.ustaBar span {
+  font-weight: 400;
+  opacity: 0.7;
+  font-size: 13px;
+}
+
+.loading {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 8px 0 4px;
+}
+
+.shopName {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--blue);
+}
+
+.model {
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.h2 {
+  font-size: 22px;
+}
+
+/* Durum çizelgesi (dikey) */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+/* adımları birleştiren dikey çizgi */
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 40px;
+  bottom: -12px;
+  width: 3px;
+  background: var(--border);
+}
+.step.done::after {
+  background: var(--green);
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.done .dot {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.current .dot {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 5px var(--blue-soft);
+}
+.current .dot::after {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.stepLabel {
+  font-weight: 600;
+}
+.todo .stepLabel {
+  color: var(--muted);
+  font-weight: 500;
+}
+.current .stepLabel {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.nowTag {
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* Kalem listesi */
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lines li:last-child {
+  border-bottom: 0;
+}
+
+.totals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border);
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+}
+.remaining {
+  font-size: 18px;
+  color: var(--red);
+}
+
+/* Teklif kartı */
+.quote {
+  border: 2px solid var(--amber);
+  background: var(--amber-soft);
+}
+.quoteTitle {
+  font-size: 24px;
+  color: var(--amber);
+}
+.quote .lines li {
+  border-color: color-mix(in srgb, var(--amber) 25%, transparent);
+}
+.quoteTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 18px;
+}
+.quoteTotal strong {
+  font-family: var(--font-display);
+  font-size: 30px;
+}
+
+.consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.consent input {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  accent-color: var(--green);
+  margin: 0;
+}
+
+.decide {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 10px;
+}
+
+.decidedOk {
+  border: 2px solid var(--green);
+  background: var(--green-soft);
+}
+.decidedNo {
+  border: 2px solid var(--border);
+}
+.decidedTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+}
+.decidedOk .decidedTitle {
+  color: var(--green);
+}
+
+/* İletişim */
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.callBtn,
+.waBtn {
+  min-height: 56px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+  padding: 8px;
+}
+.callBtn {
+  background: var(--blue);
+  color: #fff;
+}
+.callBtn span {
+  font-weight: 500;
+  font-size: 14px;
+  opacity: 0.9;
+}
+.waBtn {
+  background: var(--whatsapp);
+  color: #fff;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.invalid {
+  margin-top: 15vh;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 20px;
+  font-size: 18px;
+}
+.invalidIcon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: 700;
+  font-size: 28px;
+  display: grid;
+  place-items: center;
+}

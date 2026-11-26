@@ -1,0 +1,8 @@
+{
+  "name": "usta-defteri-sql-test",
+  "private": true,
+  "type": "module",
+  "description": "sema.sql + guvenlik.sql + islemler.sql'i bilgisayarda geçici bir Postgres'te (PGlite) test eder; canlı Supabase'e dokunmaz",
+  "scripts": { "test": "node calistir.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.5.16" }
+}

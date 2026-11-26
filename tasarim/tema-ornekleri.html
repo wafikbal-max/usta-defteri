@@ -1,0 +1,220 @@
+<title>Usta Defteri Temaları</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;800&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Inter:wght@400;500;600&family=Manrope:wght@500;600;800&family=Oswald:wght@500;600&display=swap">
+<style>
+/* Düzen: sayfa nötr bir vitrin; her tema kendi renkleriyle bir müşteri telefonu (açık + koyu) ve bir usta paneli şeridi gösterir. */
+:root {
+  --bg: #f3f4f6; --fg: #16181d; --muted: #5d6370; --line: #d9dce2; --card: #ffffff;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #101215; --fg: #eceef2; --muted: #9aa1ad; --line: #2a2e35; --card: #181b20; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #101215; --fg: #eceef2; --muted: #9aa1ad; --line: #2a2e35; --card: #181b20; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); line-height: 1.5; }
+.sayfa { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+header.ust h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 8px; text-wrap: balance; }
+header.ust p { margin: 0; color: var(--muted); max-width: 68ch; }
+header.ust ul { margin: 12px 0 0; padding-left: 20px; color: var(--muted); max-width: 68ch; }
+
+.tema { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: grid; gap: 20px; }
+.tema-bas { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.tema-bas h2 { margin: 0; font-size: 1.35rem; }
+.tema-bas .no { color: var(--muted); font-weight: 600; margin-right: 6px; }
+.tema-bas p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+.renkler { display: flex; gap: 6px; flex-wrap: wrap; }
+.renk { display: grid; gap: 4px; justify-items: center; font-size: 11px; color: var(--muted); }
+.renk i { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.vitrin { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; align-items: start; }
+
+/* ---------- Tema içi bileşenler (her tema kendi değişkenlerini verir) ---------- */
+.ekran { background: var(--z); color: var(--m); border-radius: 26px; padding: 14px; border: 6px solid #0d0e10; font-family: var(--govde); max-width: 300px; width: 100%; justify-self: center; display: grid; gap: 12px; }
+.ekran .ust-satir { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--s); }
+.ekran .dukkan { font-family: var(--baslik); font-size: 18px; font-weight: 700; color: var(--m); line-height: 1.15; }
+.kutu { background: var(--y); border-radius: var(--r); padding: 12px; display: grid; gap: 10px; border: 1px solid var(--c); }
+.etiket { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s); font-weight: 600; }
+.arac { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.plaka { display: inline-flex; align-items: stretch; border: 2px solid #111; border-radius: 4px; background: #fff; color: #111; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .04em; overflow: hidden; }
+.plaka b { background: #1f4fb4; color: #fff; font-size: 9px; padding: 0 3px; display: flex; align-items: flex-end; padding-bottom: 2px; }
+.plaka span { padding: 1px 6px; }
+.model { font-size: 12px; color: var(--s); }
+.durum { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--d-z); color: var(--d-m); white-space: nowrap; }
+.adimlar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.adimlar div { display: grid; gap: 4px; justify-items: center; font-size: 9.5px; color: var(--s); text-align: center; }
+.adimlar i { height: 5px; width: 100%; border-radius: 3px; background: var(--c); display: block; }
+.adimlar .tamam i { background: var(--a); }
+.adimlar .simdi i { background: var(--a); box-shadow: 0 0 0 2px var(--a-hafif); }
+.adimlar .simdi { color: var(--m); font-weight: 700; }
+.dugme { font-family: var(--govde); font-weight: 700; font-size: 14px; min-height: 46px; border-radius: var(--r); border: 0; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.ana { background: var(--a); color: var(--a-y); }
+.ikincil { background: var(--y); color: var(--m); border: 1.5px solid var(--c); }
+.ikili { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acil { background: var(--acil); color: #fff; min-height: 54px; font-size: 16px; letter-spacing: .04em; font-family: var(--baslik); }
+.kampanya { font-size: 12.5px; color: var(--m); }
+.kampanya b { color: var(--a-metin); }
+
+.panel { background: var(--z); color: var(--m); border-radius: 14px; border: 1px solid var(--c); padding: 14px; font-family: var(--govde); display: grid; gap: 12px; min-width: 0; }
+.panel h3 { margin: 0; font-family: var(--baslik); font-size: 17px; font-weight: 700; }
+.sayilar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sayi { background: var(--y); border: 1px solid var(--c); border-radius: var(--r); padding: 10px; }
+.sayi strong { display: block; font-family: var(--baslik); font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.sayi span { font-size: 11.5px; color: var(--s); }
+.sayi.vurgu { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
+.talep { background: var(--y); border: 1px solid var(--c); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; }
+.talep .ust { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--s); align-items: center; }
+.talep p { margin: 0; font-size: 13.5px; }
+.uclu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.uclu .dugme { font-size: 12px; min-height: 36px; }
+.yeni { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--a); color: var(--a-y); }
+.acil-satir { display: flex; align-items: center; gap: 8px; background: var(--acil-hafif); color: var(--acil-metin); border-radius: var(--r); padding: 8px 10px; font-size: 12.5px; font-weight: 600; }
+.acil-satir i { width: 9px; height: 9px; border-radius: 50%; background: var(--acil); flex: none; }
+
+/* ---------- Temalar ---------- */
+.t-plaka { --baslik: 'Barlow Condensed', 'Arial Narrow', sans-serif; --govde: 'Barlow', system-ui, sans-serif; --r: 12px;
+  --z: #eef0f3; --y: #ffffff; --m: #14171c; --s: #5b626e; --c: #dadee4;
+  --a: #1f4fb4; --a-y: #ffffff; --a-metin: #1f4fb4; --a-hafif: #c9d6f4; --d-z: #e5ecfa; --d-m: #173d8f;
+  --acil: #c4302b; --acil-hafif: #fbe9e8; --acil-metin: #9a211d; }
+.t-plaka.koyu { --z: #0f1420; --y: #1a2131; --m: #e8ecf4; --s: #9aa3b5; --c: #2b3447;
+  --a: #6f95f0; --a-y: #0b1020; --a-metin: #8fadf5; --a-hafif: #2a3d6b; --d-z: #22325a; --d-m: #b9cbf7;
+  --acil: #e0483f; --acil-hafif: #3a1a1a; --acil-metin: #ff9d96; }
+
+.t-garaj { --baslik: 'Oswald', 'Arial Narrow', sans-serif; --govde: 'Inter', system-ui, sans-serif; --r: 6px;
+  --z: #f3f2f0; --y: #ffffff; --m: #17181a; --s: #62646a; --c: #dedcd8;
+  --a: #17181a; --a-y: #ffffff; --a-metin: #b30f28; --a-hafif: #d6d4d0; --d-z: #fbe5e8; --d-m: #8f0c20;
+  --acil: #c8102e; --acil-hafif: #fbe5e8; --acil-metin: #8f0c20; }
+.t-garaj.koyu { --z: #0e0f11; --y: #1b1d21; --m: #f1f0ee; --s: #a2a3a8; --c: #2e3036;
+  --a: #f1f0ee; --a-y: #0e0f11; --a-metin: #ff5a6e; --a-hafif: #44464c; --d-z: #3a161c; --d-m: #ffb3bd;
+  --acil: #e5223f; --acil-hafif: #3a161c; --acil-metin: #ffb3bd; }
+
+.t-temiz { --baslik: 'Manrope', system-ui, sans-serif; --govde: 'Manrope', system-ui, sans-serif; --r: 16px;
+  --z: #f4f7f6; --y: #ffffff; --m: #10201e; --s: #566866; --c: #dbe4e2;
+  --a: #0f6e6e; --a-y: #ffffff; --a-metin: #0f6e6e; --a-hafif: #c3e1de; --d-z: #e1f1ef; --d-m: #0b5555;
+  --acil: #d23c33; --acil-hafif: #fbe9e7; --acil-metin: #a22a22; }
+.t-temiz.koyu { --z: #0b1615; --y: #13221f; --m: #e6f0ee; --s: #93a8a5; --c: #24403c;
+  --a: #4fc2b5; --a-y: #062220; --a-metin: #6fd3c7; --a-hafif: #1f4a45; --d-z: #183a36; --d-m: #a8e6de;
+  --acil: #e8524a; --acil-hafif: #3b1b19; --acil-metin: #ffa29b; }
+
+.t-sanayi { --baslik: 'Archivo', system-ui, sans-serif; --govde: 'Archivo', system-ui, sans-serif; --r: 10px;
+  --z: #f2f1ef; --y: #ffffff; --m: #1d1c1a; --s: #66625d; --c: #dfdbd6;
+  --a: #e8590c; --a-y: #ffffff; --a-metin: #c44a08; --a-hafif: #f8d3bd; --d-z: #fde7da; --d-m: #a03c06;
+  --acil: #c42f2f; --acil-hafif: #f9e4e4; --acil-metin: #962222; }
+.t-sanayi.koyu { --z: #161412; --y: #221f1c; --m: #f2efeb; --s: #a8a29b; --c: #3a3530;
+  --a: #ff7a33; --a-y: #1d0e05; --a-metin: #ff9459; --a-hafif: #5a2e17; --d-z: #43230f; --d-m: #ffc3a0;
+  --acil: #e5484d; --acil-hafif: #3c1a1b; --acil-metin: #ffa5a7; }
+
+.t-secilen { --baslik: 'Manrope', system-ui, sans-serif; --govde: 'Manrope', system-ui, sans-serif; }
+.secilen { border: 2px solid #1f4fb4; }
+@media (max-width: 420px) { .tema { padding: 16px; } .uclu { grid-template-columns: 1fr; } }
+.dugme:focus-visible { outline: 3px solid var(--a); outline-offset: 2px; }
+</style>
+
+<div class="sayfa">
+  <header class="ust">
+    <h1>Usta Defteri için 4 tema</h1>
+    <p>Her temada müşterinin uygulamada gördüğü ana ekran (açık ve koyu mod) ve ustanın panelindeki "Bugün" bölümü var. Yazılar ve sayılar örnek.</p>
+    <ul>
+      <li>Beğendiklerinin numarasını yaz; iki temayı karıştırmak da olur (örneğin 3'ün yazı tipi, 2'nin renkleri).</li>
+      <li>Sistem çok dükkânlı olacağı için önerim: düzen ve yazı tipi herkes için aynı, <b>ana rengi her dükkân kendi logosuna göre seçsin</b>.</li>
+      <li>Kırmızı her temada yalnız acil yardım ve borç için ayrılmış.</li>
+    </ul>
+  </header>
+
+  <!-- Seçilen -->
+  <section class="tema secilen">
+    <div class="tema-bas">
+      <div><h2><span class="no">✓</span>Seçilen: Plaka Mavisi + Manrope</h2><p>1 numaranın renkleri, 3 numaranın yazı tipi. Usta Defteri bu görünümle yapılacak.</p></div>
+      <div class="renkler"><span class="renk"><i style="background:#1f4fb4"></i>Ana</span><span class="renk"><i style="background:#eef0f3"></i>Zemin</span><span class="renk"><i style="background:#14171c"></i>Yazı</span><span class="renk"><i style="background:#c4302b"></i>Acil</span></div>
+    </div>
+    <div class="vitrin" data-tema="t-plaka t-secilen"></div>
+  </section>
+
+  <!-- 1 -->
+  <section class="tema">
+    <div class="tema-bas">
+      <div><h2><span class="no">1</span>Plaka Mavisi</h2><p>Bugünkü demodaki renkler, biraz toparlanmış hali. Plaka mavisi güven verir, dar ve okunaklı yazı tipi sanayi tabelalarını hatırlatır.</p></div>
+      <div class="renkler"><span class="renk"><i style="background:#1f4fb4"></i>Ana</span><span class="renk"><i style="background:#eef0f3"></i>Zemin</span><span class="renk"><i style="background:#14171c"></i>Yazı</span><span class="renk"><i style="background:#c4302b"></i>Acil</span></div>
+    </div>
+    <div class="vitrin" data-tema="t-plaka"></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="tema">
+    <div class="tema-bas">
+      <div><h2><span class="no">2</span>Garaj</h2><p>Ömer Usta'nın tabelasındaki siyah ve kırmızıdan çıktı. Ana düğmeler siyah, kırmızı yalnız vurgu ve acil için. Köşeler keskin, yazı tipi uzun ve sert.</p></div>
+      <div class="renkler"><span class="renk"><i style="background:#17181a"></i>Ana</span><span class="renk"><i style="background:#c8102e"></i>Vurgu</span><span class="renk"><i style="background:#f3f2f0"></i>Zemin</span><span class="renk"><i style="background:#62646a"></i>İkincil</span></div>
+    </div>
+    <div class="vitrin" data-tema="t-garaj"></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="tema">
+    <div class="tema-bas">
+      <div><h2><span class="no">3</span>Temiz Servis</h2><p>Petrol yeşili ve bol boşluk. Yetkili servis kadar düzenli ve sakin bir his verir. En "kurumsal" görünen seçenek, yuvarlak köşeli ve yumuşak.</p></div>
+      <div class="renkler"><span class="renk"><i style="background:#0f6e6e"></i>Ana</span><span class="renk"><i style="background:#f4f7f6"></i>Zemin</span><span class="renk"><i style="background:#10201e"></i>Yazı</span><span class="renk"><i style="background:#d23c33"></i>Acil</span></div>
+    </div>
+    <div class="vitrin" data-tema="t-temiz"></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="tema">
+    <div class="tema-bas">
+      <div><h2><span class="no">4</span>Sanayi Turuncusu</h2><p>İş güvenliği turuncusu. Enerjik ve hemen göze çarpar. Ana eylemler turuncu, acil kırmızı; ikisi bilerek birbirinden ayrı tutuldu.</p></div>
+      <div class="renkler"><span class="renk"><i style="background:#e8590c"></i>Ana</span><span class="renk"><i style="background:#f2f1ef"></i>Zemin</span><span class="renk"><i style="background:#1d1c1a"></i>Yazı</span><span class="renk"><i style="background:#c42f2f"></i>Acil</span></div>
+    </div>
+    <div class="vitrin" data-tema="t-sanayi"></div>
+  </section>
+</div>
+
+<template id="kalip">
+  <div class="ekran">
+    <div class="ust-satir"><span>Merhaba Ahmet Bey</span><span>9:41</span></div>
+    <div class="dukkan">Ömer Usta Oto Servis</div>
+    <div class="kutu">
+      <div class="etiket">Aracım</div>
+      <div class="arac">
+        <div><span class="plaka"><b>TR</b><span>42 ABC 123</span></span><div class="model">Fiat Egea · 2019</div></div>
+        <span class="durum">Serviste</span>
+      </div>
+      <div class="adimlar">
+        <div class="tamam"><i></i>Kabul</div><div class="simdi"><i></i>Serviste</div><div><i></i>Onay</div><div><i></i>Hazır</div><div><i></i>Teslim</div>
+      </div>
+    </div>
+    <button class="dugme ana" type="button">Sorun bildir, teklif al</button>
+    <div class="ikili"><button class="dugme ikincil" type="button">Randevu al</button><button class="dugme ikincil" type="button">Dükkâna yaz</button></div>
+    <div class="kutu kampanya"><span class="etiket">Kampanya</span><span>Kasım boyunca kışlık bakımda <b>işçilik %20 indirimli</b>.</span></div>
+    <button class="dugme acil" type="button">ACİL YARDIM</button>
+  </div>
+</template>
+
+<template id="panel-kalip">
+  <div class="panel">
+    <h3>Bugün · Usta paneli</h3>
+    <div class="sayilar">
+      <div class="sayi vurgu"><strong>3</strong><span>Yeni talep</span></div>
+      <div class="sayi"><strong>5</strong><span>Randevu</span></div>
+      <div class="sayi"><strong>4</strong><span>Serviste</span></div>
+    </div>
+    <div class="acil-satir"><i></i>Acil çağrı: 42 KLM 908 · Meram, 6 dk önce</div>
+    <div class="talep">
+      <div class="ust"><span class="plaka"><b>TR</b><span>42 ABC 123</span></span><span>12 dk önce <span class="yeni">Yeni</span></span></div>
+      <p>Frenlerden ses geliyor, özellikle sabah ilk çıkışta. (1 video)</p>
+      <div class="uclu"><button class="dugme ana" type="button">Net fiyat</button><button class="dugme ikincil" type="button">Yaklaşık</button><button class="dugme ikincil" type="button">Randevu</button></div>
+    </div>
+  </div>
+</template>
+
+<script>
+  const kalip = document.getElementById('kalip');
+  const panelKalip = document.getElementById('panel-kalip');
+  document.querySelectorAll('.vitrin').forEach((v) => {
+    const t = v.dataset.tema.split(' ');
+    const acik = kalip.content.firstElementChild.cloneNode(true);
+    acik.classList.add(...t);
+    acik.setAttribute('aria-label', 'Müşteri ekranı, açık mod');
+    const koyu = kalip.content.firstElementChild.cloneNode(true);
+    koyu.classList.add(...t, 'koyu');
+    koyu.setAttribute('aria-label', 'Müşteri ekranı, koyu mod');
+    const panel = panelKalip.content.firstElementChild.cloneNode(true);
+    panel.classList.add(...t);
+    v.append(acik, koyu, panel);
+  });
+</script>

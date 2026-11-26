@@ -1,0 +1,82 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.15;
+  text-align: center;
+  transition:
+    background-color 0.15s,
+    transform 0.05s;
+  user-select: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+.small {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.primary {
+  background: var(--blue);
+  color: #fff;
+}
+.primary:hover:not(:disabled) {
+  background: var(--blue-strong);
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.danger {
+  background: var(--red);
+  color: #fff;
+}
+
+.success {
+  background: var(--green);
+  color: #fff;
+}
+
+.ghost {
+  background: transparent;
+  color: var(--blue);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--blue-soft);
+}
+
+.whatsapp {
+  background: var(--whatsapp);
+  color: #fff;
+}

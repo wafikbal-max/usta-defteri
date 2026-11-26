@@ -1,0 +1,100 @@
+/*
+ * Tasarım değişkenleri. Bütün renkler buradan gelir.
+ * Tema: sistem ayarını izler; Ayarlar'dan "Açık"/"Koyu" seçilirse
+ * <html data-theme="..."> ile zorlanır.
+ */
+:root {
+  --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+
+  --blue: #1f4fb4; /* plaka mavisi, ana renk */
+  --blue-strong: #173d8f;
+  --blue-soft: #e5ecfa;
+  --red: #c4302b; /* borç */
+  --red-soft: #fbe9e8;
+  --green: #1d8547; /* hazır */
+  --green-soft: #e3f4e9;
+  --amber: #b26a00; /* onay bekliyor */
+  --amber-soft: #fdf0d9;
+  --whatsapp: #1c9e54;
+
+  --bg: #eef0f3;
+  --surface: #ffffff;
+  --surface-2: #f5f6f8;
+  --text: #14171c;
+  --muted: #5b626e;
+  --border: #dadee4;
+  --overlay: rgba(10, 14, 20, 0.45);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 -8px 32px rgba(16, 24, 40, 0.18);
+
+  --plate-bg: #ffffff;
+  --plate-text: #0d0d0d;
+  --plate-border: #0d0d0d;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap: 48px; /* en az 44px dokunma alanı */
+  --tabbar-h: 64px;
+  --max-w: 480px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --blue: #4a7ae0;
+    --blue-strong: #6b93ea;
+    --blue-soft: #1a2640;
+    --red: #ef5b55;
+    --red-soft: #3a1c1c;
+    --green: #3fbf72;
+    --green-soft: #15301f;
+    --amber: #f0a530;
+    --amber-soft: #3a2a10;
+    --whatsapp: #2bb866;
+
+    --bg: #0e1116;
+    --surface: #181c23;
+    --surface-2: #20252e;
+    --text: #eceef2;
+    --muted: #9aa1ad;
+    --border: #2d333d;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 -8px 32px rgba(0, 0, 0, 0.5);
+
+    --plate-bg: #f4f4f4;
+    --plate-border: #000;
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --blue: #4a7ae0;
+  --blue-strong: #6b93ea;
+  --blue-soft: #1a2640;
+  --red: #ef5b55;
+  --red-soft: #3a1c1c;
+  --green: #3fbf72;
+  --green-soft: #15301f;
+  --amber: #f0a530;
+  --amber-soft: #3a2a10;
+  --whatsapp: #2bb866;
+
+  --bg: #0e1116;
+  --surface: #181c23;
+  --surface-2: #20252e;
+  --text: #eceef2;
+  --muted: #9aa1ad;
+  --border: #2d333d;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 -8px 32px rgba(0, 0, 0, 0.5);
+
+  --plate-bg: #f4f4f4;
+  --plate-border: #000;
+
+  color-scheme: dark;
+}

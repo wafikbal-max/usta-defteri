@@ -1,0 +1,105 @@
+.plate {
+  display: inline-flex;
+  align-items: stretch;
+  background: var(--plate-bg);
+  color: var(--plate-text);
+  border: 2px solid var(--plate-border);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.strip {
+  background: #1f4fb4; /* plaka şeridi temadan bağımsız hep aynı mavi */
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 3px 2px;
+  min-width: 0.95em;
+}
+
+.stars {
+  font-size: 0.42em;
+  color: #ffd84d;
+  letter-spacing: -1px;
+}
+
+.tr {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.42em;
+  letter-spacing: 0.02em;
+}
+
+.text {
+  display: flex;
+  align-items: center;
+  padding: 0.12em 0.32em 0.08em;
+  letter-spacing: 0.04em;
+}
+
+/* Boyutlar: font-size'ı değiştirmek her şeyi orantılı büyütür */
+.sm {
+  font-size: 18px;
+  border-width: 1.5px;
+  border-radius: 4px;
+}
+.sm .strip {
+  padding: 2px 2px 1px;
+}
+.md {
+  font-size: 24px;
+}
+.lg {
+  font-size: 40px;
+  border-width: 3px;
+  border-radius: 8px;
+}
+
+/* Arama kutusu */
+.inputWrap {
+  display: flex;
+  width: 100%;
+  position: relative;
+  cursor: text;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--plate-text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1em;
+  letter-spacing: 0.04em;
+  padding: 0.14em 0.3em 0.08em;
+  outline: none;
+}
+
+.input::placeholder {
+  color: #9aa0a8;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.inputWrap:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+.clear {
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 0.8em;
+  width: 48px;
+  padding: 0;
+  font-family: var(--font-body);
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1f4fb4"/>
+  <rect x="56" y="176" width="400" height="160" rx="20" fill="#fff" stroke="#111" stroke-width="10"/>
+  <rect x="61" y="181" width="70" height="150" rx="14" fill="#1f4fb4"/>
+  <text x="96" y="300" font-family="Arial, sans-serif" font-weight="700" font-size="44" fill="#fff" text-anchor="middle">TR</text>
+  <text x="290" y="290" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" font-size="96" fill="#111" text-anchor="middle">UD</text>
+</svg>

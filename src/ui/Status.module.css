@@ -1,0 +1,132 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kabul {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.serviste {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.onay_bekliyor {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.hazir {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.teslim {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ----- Adımlar ----- */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  position: relative;
+}
+
+.step {
+  position: relative;
+}
+
+/* adımları birleştiren çizgi */
+.step + .step::before {
+  content: '';
+  position: absolute;
+  top: 21px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  background: var(--border);
+  z-index: 0;
+}
+.step.done + .step::before,
+.step.done + .step.current::before {
+  background: var(--blue);
+}
+
+.stepBtn {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 72px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px;
+  border-radius: 10px;
+}
+.stepBtn:disabled {
+  cursor: default;
+}
+.stepBtn:not(:disabled):hover .dot {
+  border-color: var(--blue);
+}
+
+.dot {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 17px;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.stepLabel {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--muted);
+  text-align: center;
+}
+
+.done .dot {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.current .dot {
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 0 0 4px var(--blue-soft);
+}
+.current .stepLabel {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.current.c_onay_bekliyor .dot {
+  border-color: var(--amber);
+  color: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-soft);
+}
+.current.c_hazir .dot,
+.current.c_teslim .dot {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  box-shadow: 0 0 0 4px var(--green-soft);
+}

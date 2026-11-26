@@ -1,0 +1,14 @@
+/* Masaüstünde ortalanmış, telefon genişliğinde tek kolon */
+.app {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--bg);
+  position: relative;
+}
+
+@media (min-width: 520px) {
+  .app {
+    box-shadow: 0 0 0 1px var(--border);
+  }
+}

@@ -1,0 +1,25 @@
+node_modules
+dist
+dev-dist
+*.local
+*.tsbuildinfo
+
+# Gizli ayarlar (anahtarlar asla git'e girmez)
+.env
+.env.*
+!.env.example
+
+# Derlenmiş uygulama
+*.apk
+*.aab
+
+# Ustayla görüşme kayıtları: kişisel bilgi (telefon numarası vb.) içerir.
+# Yalnız özet (gorusme/OZET.md) git'e girer.
+*.mp4
+*.mov
+*.m4a
+gorusme/*.txt
+
+# Ajan çalışma alanı ve SQL test bağımlılıkları
+.superpowers/
+supabase/test/node_modules

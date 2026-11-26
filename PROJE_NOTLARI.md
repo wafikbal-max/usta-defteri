@@ -1,0 +1,43 @@
+# Proje notları
+
+Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki varsa en yeni karar geçerli.
+
+## Kararlar
+
+- **23.11.2026** — İlk sürüm: PWA + Capacitor APK, veri cihazda (Dexie). Aşama 1 (iş emri, veresiye) ve aşama 2 (stok, parçacı, kasa) bitti.
+- **26.11.2026** — Ustayla (Ömer Usta, Konya) görüşüldü; istekler `gorusme/OZET.md`'de.
+- **26.11.2026** — Sistem **çok dükkânlı** olacak: ilk müşteri Ömer Usta, başka dükkânlara da satılacak.
+- **26.11.2026** — Konum: dükkân yönetimi + dükkânın müşteri uygulaması tek pakette (gerekçe `ARASTIRMA.md`).
+- **26.11.2026** — Claude + Codex birlikte çalışacak: ortak kurallar `AGENTS.md`'de, git deposu başlatıldı.
+- **26.11.2026** — Toplu kampanya mesajının asıl kanalı uygulama bildirimi olacak (ücretsiz). Otomatik toplu WhatsApp ücretli
+  (Business API); WhatsApp tek tek gönderim ve acil durum için kullanılır.
+- **26.11.2026** — ~~Supabase ayrı hesapta açılacak~~ → **Kendi VPS'imiz alınacak** (KVM 4, 16 GB RAM). Proje sayısı artacağı için
+  WAFEX, Usta Defteri ve sonraki projeler aynı sunucuda, her biri kendi ayrı Supabase kurulumuyla çalışacak.
+  Usta Defteri sunucudaki ilk proje olur (kullanıcısı yok, deneme için uygun); WAFEX ardından, kopyayla test edilip taşınır.
+
+- **26.11.2026** — VPS **ertelendi**. v1 ve Ömer Usta pilotu **Supabase bulutunda**. Yapı: web paneli (usta) + tek mobil uygulama
+  (girişe göre usta/müşteri). Tasarım: `docs/superpowers/specs/2026-11-26-usta-defteri-v1-tasarim.md`.
+- **26.11.2026** — Codex, Claude'un terminalinden (CLI, salt okunur) inceleme ve kurucu kontrolü için çağrılır.
+
+- **26.11.2026** — Sistem **sıfırdan** başlar (demo verisi taşınmaz; eski programın bilgileri ileride Excel'den aktarılır).
+- **26.11.2026** — ~~Supabase: mevcut hesapta WAFEX'in yanında ayrı yeni proje~~ → Usta Defteri **yeni, ayrı bir Supabase hesabında** açılacak (Frankfurt).
+- **26.11.2026** — Yeni kod **Türkçe** isimlerle; eski İngilizce kod toplu yeniden adlandırılmaz.
+- **26.11.2026** — **Plan 1 (veritabanı) bitti**: `supabase/sema.sql`, `guvenlik.sql`, `islemler.sql`, `izinler.sql`; PGlite testleri 229/229.
+- **26.11.2026** — Görünüm: **Plaka Mavisi** renkleri + **Manrope** yazı tipi (örnek: `tasarim/tema-ornekleri.html`).
+
+## Açık sorular
+
+- **İsim:** "ServisDefteri" adında bir rakip var; "Usta Defteri" adı kalacak mı?
+- **Fiyat:** abonelik; tutar Salih abiyle görüşülünce netleşecek.
+
+## Canlı ortam
+
+- **Supabase:** yeni ayrı hesap, proje `usta-defteri`, bölge eu-central-1 (Frankfurt), ücretsiz plan. Proje kimliği: `waibcuudgmjtzetdvvcu`.
+  26.11.2026: dört SQL dosyası (sema, guvenlik, islemler, izinler) çalıştırıldı. Kontrol: 35 tablo, hepsinde RLS açık, 69 politika;
+  girişsiz rol (anon) hiçbir tabloya erişemiyor, yalnız `takip_goruntule` fonksiyonunu çağırabiliyor. Henüz dükkân/kullanıcı yok.
+
+## Sıradaki iş
+
+1. **Plan 2** (giriş + `createSupabaseRepo` + Manrope): Supabase projesi kuruldu (bkz. Canlı ortam). Plan 2'de zorunlu: davet kodu için telefon başına deneme
+   sınırı (Edge Function); teslim + borç + tahsilat tek atomik işlemde; iş emri no sunucuda (`sonraki_is_emri_no`); realtime
+   abonelikleri dükkâna göre filtreli.
