@@ -49,5 +49,7 @@ revoke execute on function j_gun_sonu(gun_sonlari) from authenticated;
 -- Davet kodu deneme sınırı ve hesap kurtarma (Task 9): yalnız Edge Function (service_role)
 revoke execute on function davet_denemesi_kaydet(text) from authenticated;
 revoke execute on function davet_kontrol(text, text) from authenticated;
+revoke execute on function davet_eslesen(text, text) from authenticated;
+revoke execute on function hesap_baska_dukkanda_mi(uuid, uuid) from authenticated;
 revoke execute on function hesap_oturumlarini_kapat(uuid) from authenticated;
 revoke execute on function hesap_kimligi_bul(text) from authenticated;

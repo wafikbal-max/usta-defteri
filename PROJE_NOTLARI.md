@@ -24,6 +24,7 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 - **26.11.2026** — Yeni kod **Türkçe** isimlerle; eski İngilizce kod toplu yeniden adlandırılmaz.
 - **26.11.2026** — **Plan 1 (veritabanı) bitti**: `supabase/sema.sql`, `guvenlik.sql`, `islemler.sql`, `izinler.sql`; PGlite testleri 229/229.
 - **26.11.2026** — Görünüm: **Plaka Mavisi** renkleri + **Manrope** yazı tipi (örnek: `tasarim/tema-ornekleri.html`).
+- **27.11.2026** — Müşteri davet kodu hesabı ele geçiremez: o telefonla hesap varsa ve davetin kaydı bu hesaba bağlı değilse şifre değişmez, mevcut şifre istenir (`sifre_yanlis`). Şifre yenileme (kurtarma) yalnız kayıt zaten bu hesaba bağlıysa ve hesap yalnız davet eden dükkânda kullanılıyorsa yapılır; başka dükkânda da varsa reddedilir (`hesap_baska_dukkanda`). Davet önce tüketilir, sonra şifre yenilenir.
 
 ## Açık sorular
 

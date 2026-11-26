@@ -57,15 +57,30 @@ begin
   return v_sayi;
 end $$;
 
--- Kodu TÜKETMEDEN geçerli mi bakar (davet_kullan ile aynı eşleşme kuralı)
-create or replace function davet_kontrol(p_telefon text, p_kod text) returns boolean
+-- Kodu TÜKETMEDEN bakar (davet_kullan ile aynı kural: davet_eslesen).
+-- Geçerliyse davetin müşteri kaydı, dükkânı ve kaydın şu an bağlı olduğu hesap döner:
+-- {gecerli: true, musteriId, dukkanId, hesapId|null}; değilse {gecerli: false}.
+-- Dönüş tipi boolean'dan jsonb'ye değişti: eski sürüm varsa önce kaldırılır (izinler.sql yeniden kısıtlar).
+drop function if exists davet_kontrol(text, text);
+create function davet_kontrol(p_telefon text, p_kod text) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  select jsonb_build_object('gecerli', true, 'musteriId', m.id, 'dukkanId', m.dukkan_id, 'hesapId', m.hesap_id)
+    into v
+    from davetler d join musteriler m on m.id = d.musteri_id
+   where d.id = davet_eslesen(p_telefon, p_kod);
+  return coalesce(v, jsonb_build_object('gecerli', false));
+end $$;
+
+-- Hesabın, verilen dükkân dışında bağlı (aktif ya da onay bekleyen) müşteri kaydı var mı?
+-- Kurtarmada şifre yalnız davet eden dükkânda bağlı hesap için yenilenir.
+create or replace function hesap_baska_dukkanda_mi(p_kullanici uuid, p_dukkan uuid) returns boolean
   language plpgsql stable security definer set search_path = public as $$
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
-  return exists (select 1 from davetler d2 join musteriler m on m.id = d2.musteri_id
-                  where m.telefon = p_telefon and m.kayit_durumu = 'aktif'
-                    and d2.kullanildi is null and d2.son_kullanma > now()
-                    and d2.kod_ozeti = davet_kod_ozeti(d2.musteri_id, p_kod));
+  return exists (select 1 from musteriler where hesap_id = p_kullanici and dukkan_id is distinct from p_dukkan);
 end $$;
 
 -- Hesap kurtarmada eski oturumları kapatır (yenileme belirteçleri + oturumlar)

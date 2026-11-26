@@ -24,6 +24,17 @@ begin
   return v_kod;
 end $$;
 
+-- Davet eşleşme kuralı (tek yerde): telefon + kod için geçerli (kullanılmamış, süresi dolmamış) en yeni davet.
+-- davet_kullan (tüketir) ve davet_kontrol (giris.sql, tüketmez) bunu kullanır. Yalnız iç yardımcı.
+create or replace function davet_eslesen(p_telefon text, p_kod text) returns uuid
+  language sql stable set search_path = public, extensions as $$
+  select d2.id from davetler d2 join musteriler m on m.id = d2.musteri_id
+   where m.telefon = p_telefon and m.kayit_durumu = 'aktif'
+     and d2.kullanildi is null and d2.son_kullanma > now()
+     and d2.kod_ozeti = davet_kod_ozeti(d2.musteri_id, p_kod)
+   order by d2.olusturma desc limit 1
+$$;
+
 -- Yalnız service_role (Edge Function): telefon + kod doğruysa müşteri kaydını hesaba bağlar
 create or replace function davet_kullan(p_telefon text, p_kod text, p_kullanici uuid) returns uuid
   language plpgsql security definer set search_path = public as $$
@@ -32,11 +43,7 @@ begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
   -- Tüketim tek ve koşullu UPDATE: aynı kod iki eşzamanlı istekte yalnız bir kez başarılı olur
   update davetler d set kullanildi = now()
-   where d.id = (select d2.id from davetler d2 join musteriler m on m.id = d2.musteri_id
-                  where m.telefon = p_telefon and m.kayit_durumu = 'aktif'
-                    and d2.kullanildi is null and d2.son_kullanma > now()
-                    and d2.kod_ozeti = davet_kod_ozeti(d2.musteri_id, p_kod)
-                  order by d2.olusturma desc limit 1)
+   where d.id = davet_eslesen(p_telefon, p_kod)
      and d.kullanildi is null and d.son_kullanma > now()
   returning d.musteri_id into v_musteri;
   if v_musteri is null then raise exception 'davet_gecersiz'; end if;

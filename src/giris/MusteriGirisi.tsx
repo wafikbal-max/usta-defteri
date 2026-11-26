@@ -8,6 +8,8 @@ import s from './giris.module.css';
 
 type Sekme = 'ilk' | 'giris';
 
+const HESAP_HAZIR = 'Hesabınız hazır. "Giriş" sekmesinden telefon ve şifrenizle girin.';
+
 /** Müşteri girişi: "İlk giriş" (telefon + davet kodu + yeni şifre) ya da "Giriş" (telefon + şifre). */
 export function MusteriGirisi({ geri }: { geri: () => void }) {
   const [sekme, setSekme] = useState<Sekme>('ilk');
@@ -68,8 +70,11 @@ function IlkGirisFormu() {
         body: { telefon: tel, kod, sifre },
       });
       if (error) return setHata(musteriHatasiniCevir(await hataAnahtari(error)));
-      const giris = await supabase.auth.signInWithPassword({ email: data?.eposta ?? musteriEpostasi(tel), password: sifre });
-      if (giris.error) setHata(musteriHatasiniCevir(giris.error.message));
+      // Davet kullanıldı (kod artık geçersiz): giriş burada olmazsa "Giriş" sekmesine yönlendir
+      const giris = await supabase.auth
+        .signInWithPassword({ email: data?.eposta ?? musteriEpostasi(tel), password: sifre })
+        .catch(() => ({ error: true }));
+      if (giris.error) setHata(HESAP_HAZIR);
     } catch (err) {
       setHata(musteriHatasiniCevir(err instanceof Error ? err.message : ''));
     } finally {

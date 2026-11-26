@@ -58,6 +58,12 @@ export function musteriHatasiniCevir(kodVeyaMesaj: string): string {
       return 'Şifre en az 8 karakter olmalı.';
     case 'telefon_gecersiz':
       return 'Telefon numarası geçersiz.';
+    case 'sifre_yanlis':
+      return 'Bu numarayla zaten bir hesabınız var. Mevcut şifrenizi yazın.';
+    case 'hesap_baska_dukkanda':
+      return 'Bu hesap başka dükkânlarda da kullanılıyor. Şifre yenilemek için bizimle iletişime geçin.';
+    case 'tekrar_deneyin':
+      return 'Lütfen tekrar deneyin.';
   }
   if (/Invalid login credentials/i.test(kodVeyaMesaj)) return 'Telefon ya da şifre yanlış.';
   if (/Failed to fetch|NetworkError|Load failed|FunctionsFetchError/i.test(kodVeyaMesaj)) return 'Bağlantı yok.';

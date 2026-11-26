@@ -17,6 +17,8 @@ function json(durum: number, govde: unknown): Response {
 
 const url = Deno.env.get('SUPABASE_URL');
 const anahtar = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+// Mevcut şifreyi doğrulamak için (yalnız publishable/anon anahtar; Supabase'in kendi ortam değişkeni)
+const anonAnahtar = Deno.env.get('SUPABASE_ANON_KEY');
 const admin = url && anahtar ? createClient(url, anahtar, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
 /** supabase-js hatasını içeriksiz bir Error'a çevirir (SQL hata anahtarı mesajda kalır: davet_gecersiz vb.) */
@@ -31,10 +33,29 @@ function bagimliliklar(db: NonNullable<typeof admin>): DavetBagimliliklari {
       hataAt(error);
       return Number(data);
     },
-    async kodGecerliMi(tel, kod) {
+    async davetBilgisi(tel, kod) {
       const { data, error } = await db.rpc('davet_kontrol', { p_telefon: tel, p_kod: kod });
       hataAt(error);
+      const d = data as { gecerli?: boolean; musteriId?: string; dukkanId?: string; hesapId?: string | null } | null;
+      if (!d?.gecerli || !d.musteriId || !d.dukkanId) return null;
+      return { musteriId: d.musteriId, dukkanId: d.dukkanId, hesapId: d.hesapId ?? null };
+    },
+    async hesapBaskaDukkandaMi(id, dukkanId) {
+      const { data, error } = await db.rpc('hesap_baska_dukkanda_mi', { p_kullanici: id, p_dukkan: dukkanId });
+      hataAt(error);
       return data === true;
+    },
+    async sifreDogrula(eposta, sifre) {
+      if (!anonAnahtar || !url) throw new Error('ortam_eksik');
+      // Ayrı, kalıcı olmayan anon istemciyle dener; açılan oturum hemen yalnız kendisi kapatılır
+      const deneme = createClient(url, anonAnahtar, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await deneme.auth.signInWithPassword({ email: eposta, password: sifre });
+      if (error) {
+        if (error.code === 'invalid_credentials' || /Invalid login credentials/i.test(error.message)) return false;
+        throw new Error(error.message);
+      }
+      if (data.session) await deneme.auth.signOut({ scope: 'local' });
+      return true;
     },
     async kullaniciBul(eposta) {
       const { data, error } = await db.rpc('hesap_kimligi_bul', { p_eposta: eposta });
@@ -43,6 +64,8 @@ function bagimliliklar(db: NonNullable<typeof admin>): DavetBagimliliklari {
     },
     async kullaniciAc(eposta, sifre) {
       const { data, error } = await db.auth.admin.createUser({ email: eposta, password: sifre, email_confirm: true });
+      // Eşzamanlı başka istek aynı hesabı az önce açtıysa
+      if (error && (error.code === 'email_exists' || /already (been )?registered/i.test(error.message))) throw new Error('hesap_zaten_var');
       hataAt(error);
       if (!data.user) throw new Error('hesap_acilamadi');
       return { id: data.user.id };
@@ -66,7 +89,7 @@ function bagimliliklar(db: NonNullable<typeof admin>): DavetBagimliliklari {
 Deno.serve(async (istek: Request) => {
   if (istek.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (istek.method !== 'POST') return json(405, { hata: 'yontem_gecersiz' });
-  if (!admin) {
+  if (!admin || !anonAnahtar) {
     console.error('davet-kullan: ortam değişkenleri eksik');
     return json(500, { hata: 'sunucu_hatasi' });
   }
