@@ -9,12 +9,14 @@ import { Button } from '../../ui/Button';
 import { useAction, useConfirm } from '../../ui/feedback';
 import { Field, Row, Segmented, TextArea, TextInput } from '../../ui/Fields';
 import { Card, Screen, Section } from '../../ui/Layout';
+import { useOturum } from '../../giris/oturum';
 import { getTheme, setTheme, type ThemeChoice } from '../../theme';
 import s from '../screens.module.css';
 
 export function SettingsScreen() {
   const run = useAction();
   const confirm = useConfirm();
+  const oturum = useOturum();
   const { data: templates = [] } = useQuery(() => repo.listTemplates(), []);
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
   const [theme, setThemeState] = useState<ThemeChoice>(getTheme());
@@ -77,19 +79,27 @@ export function SettingsScreen() {
         />
       </Section>
 
-      <Section title="Veriler">
-        <Card className={s.dangerZone}>
-          <div className={s.stack}>
-            <div className={s.small}>Veriler sadece bu telefonda saklanıyor.</div>
-            <Button block onClick={loadSeed}>
-              Örnek verileri yükle
-            </Button>
-            <Button block variant="danger" onClick={reset}>
-              Tüm verileri sıfırla
-            </Button>
-          </div>
-        </Card>
-      </Section>
+      {oturum.tur === 'demo' ? (
+        <Section title="Veriler">
+          <Card className={s.dangerZone}>
+            <div className={s.stack}>
+              <div className={s.small}>Veriler sadece bu telefonda saklanıyor.</div>
+              <Button block onClick={loadSeed}>
+                Örnek verileri yükle
+              </Button>
+              <Button block variant="danger" onClick={reset}>
+                Tüm verileri sıfırla
+              </Button>
+            </div>
+          </Card>
+        </Section>
+      ) : (
+        <Section title="Hesap">
+          <Button block onClick={() => void run(() => oturum.cikis())}>
+            Çıkış yap
+          </Button>
+        </Section>
+      )}
 
       <TemplateSheet template={editing} onClose={() => setEditing(null)} />
     </Screen>

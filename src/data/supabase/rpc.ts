@@ -81,7 +81,7 @@ const BEKLENMEYEN = 'Beklenmeyen bir hata oluştu.';
 
 export function sqlHatasiniCevir(mesaj: string): RepoError {
   if (/JWT expired/i.test(mesaj)) return new RepoError(OTURUM_DOLDU);
-  if (/Failed to fetch|NetworkError/i.test(mesaj)) return new RepoError(BAGLANTI_YOK);
+  if (/Failed to fetch|NetworkError|Load failed/i.test(mesaj)) return new RepoError(BAGLANTI_YOK);
   for (const [anahtar, metin] of Object.entries(ANAHTAR_METINLERI)) {
     // Anahtar mesajda kelime olarak aranır ("abonelik_pasif_x" eşleşmez)
     if (new RegExp(`(^|[^a-z0-9_])${anahtar}($|[^a-z0-9_])`).test(mesaj)) return new RepoError(metin);

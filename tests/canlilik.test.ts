@@ -62,13 +62,42 @@ describe('supabaseCanlilik', () => {
   it('tek kanal açar ve her abonelik dukkan_id süzgeci taşır', () => {
     const f = sahteIstemci();
     const z = sahteZaman();
-    supabaseCanlilik(f.istemci, 'd1', z.zaman).baslat(() => {});
+    const durdur = supabaseCanlilik(f.istemci, 'd1', z.zaman).baslat(() => {});
     expect(f.ham.channel).toHaveBeenCalledTimes(1);
     expect(f.ham.channel).toHaveBeenCalledWith('dukkan-d1');
     expect(f.abonelikler.map((a) => a.filtre.table).sort()).toEqual(
       ['acil_cagrilar', 'is_emri_durum_gecmisi', 'is_emirleri', 'randevular', 'talep_cevaplari', 'talep_mesajlari', 'talepler', 'teklifler'].sort(),
     );
     for (const a of f.abonelikler) expect(a.filtre.filter).toBe('dukkan_id=eq.d1');
+    durdur();
+  });
+
+  it('kopuktan yeniden bağlanınca bir kez tazeler; ilk bağlanışta tazelemez', () => {
+    vi.useFakeTimers();
+    try {
+      const f = sahteIstemci();
+      const z = sahteZaman();
+      const degisti = vi.fn();
+      const durdur = supabaseCanlilik(f.istemci, 'd1', z.zaman).baslat(degisti);
+      f.durum('SUBSCRIBED');
+      expect(degisti).not.toHaveBeenCalled();
+      f.durum('CHANNEL_ERROR');
+      f.durum('SUBSCRIBED');
+      expect(degisti).toHaveBeenCalledTimes(1);
+      f.durum('SUBSCRIBED');
+      expect(degisti).toHaveBeenCalledTimes(1);
+      durdur();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removeChannel reddedilirse yakalanır (işlenmemiş hata yok)', () => {
+    const f = sahteIstemci();
+    const z = sahteZaman();
+    f.ham.removeChannel.mockImplementation(() => Promise.reject(new Error('x')));
+    const durdur = supabaseCanlilik(f.istemci, 'd1', z.zaman).baslat(() => {});
+    expect(() => durdur()).not.toThrow();
   });
 
   it('300 ms içindeki 5 olay tek degisti çağrısı olur', () => {

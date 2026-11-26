@@ -57,6 +57,7 @@ export function supabaseCanlilik(
   return {
     baslat(degisti) {
       let bagli = false;
+      let birKezBagliydi = false;
       let bitti = false;
       let toplamaZamani: ReturnType<typeof setTimeout> | undefined;
       let emniyetZamani: ReturnType<typeof setTimeout> | undefined;
@@ -95,6 +96,11 @@ export function supabaseCanlilik(
         if (yeni === bagli) return;
         bagli = yeni;
         emniyetiKur();
+        // Kopukken kaçan olaylar için: yeniden bağlanınca bir kez tazele (ilk bağlanışta değil; ilk okuma zaten güncel)
+        if (yeni) {
+          if (birKezBagliydi && !bitti) degisti();
+          birKezBagliydi = true;
+        }
       });
 
       const gorunurlukBitir = zaman.gorunurlukDegisince(() => {
@@ -111,7 +117,7 @@ export function supabaseCanlilik(
         if (toplamaZamani !== undefined) zaman.clearTimeout(toplamaZamani);
         if (emniyetZamani !== undefined) zaman.clearTimeout(emniyetZamani);
         gorunurlukBitir();
-        void client.removeChannel(kanal);
+        void client.removeChannel(kanal).catch(() => {});
       };
     },
   };

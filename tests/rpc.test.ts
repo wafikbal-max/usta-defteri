@@ -48,6 +48,7 @@ describe('sqlHatasiniCevir', () => {
   it('süresi dolmuş oturumu ve ağ hatasını çevirir', () => {
     expect(sqlHatasiniCevir('JWT expired').message).toBe('Oturumunuzun süresi doldu. Yeniden giriş yapın.');
     expect(sqlHatasiniCevir('TypeError: Failed to fetch').message).toBe('Bağlantı yok. İnternet gelince tekrar deneyin.');
+    expect(sqlHatasiniCevir('TypeError: Load failed').message).toBe('Bağlantı yok. İnternet gelince tekrar deneyin.');
     expect(sqlHatasiniCevir('NetworkError when attempting to fetch resource.').message).toBe(
       'Bağlantı yok. İnternet gelince tekrar deneyin.',
     );
