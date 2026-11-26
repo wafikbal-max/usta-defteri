@@ -9,7 +9,11 @@ const kok = fileURLToPath(new URL('..', import.meta.url)); // supabase/
 const oku = (f) => readFileSync(`${kok}/${f}`, 'utf8');
 export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'izinler.sql'];
 
-export async function kur() {
+/**
+ * Test veritabanını kurar. Varsayılan: altı dosya iki kez (tekrar çalıştırılabilirlik).
+ * `dosyalar` / `tekrar` ile kurulumun bir ara anı denenir (ör. izinler.sql çalışmadan önce).
+ */
+export async function kur({ dosyalar = SQL_DOSYALARI, tekrar = 2 } = {}) {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -33,7 +37,7 @@ export async function kur() {
     grant usage on schema public to anon, authenticated, service_role;
   `);
   await db.exec(`set search_path = public, extensions;`);
-  for (let i = 0; i < 2; i++) for (const f of SQL_DOSYALARI) await db.exec(oku(f));
+  for (let i = 0; i < tekrar; i++) for (const f of dosyalar) await db.exec(oku(f));
   await db.exec('reset role');
 
   let gecen = 0, kalan = 0;

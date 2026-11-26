@@ -13,10 +13,10 @@ const T = (await o.olarak(U.m1, `select talep_olustur($1, $2, 'ariza', 'Ses var'
 await o.q(`update dukkanlar set abonelik_durumu = 'pasif' where id = $1`, [D.A]);
 
 o.sonuc('pasifte sahip müşteri ekleyemez', engellendi(await o.olarak(U.sahipA, `insert into musteriler (dukkan_id, ad, telefon) values ($1, 'X', '905550000088') returning id`, [D.A])));
-o.sonuc('pasifte iş emri güncellenemez', engellendi(await o.olarak(U.sahipA, `update is_emirleri set durum = 'serviste' where id = $1 returning id`, [IE])));
+o.sonuc('pasifte iş emri güncellenemez', engellendi(await o.olarak(U.sahipA, `update is_emirleri set sikayet = 'X' where id = $1 returning id`, [IE])));
 o.sonuc('pasifte stok kartı eklenemez', engellendi(await o.olarak(U.sahipA, `insert into stok_kartlari (dukkan_id, ad) values ($1, 'Filtre') returning id`, [D.A])));
 o.sonuc('pasifte talep_cevapla → abonelik_pasif', hata(await o.olarak(U.calisanA, `select talep_cevapla($1, 'net', 100000, null, null, null, null, null)`, [T]), 'abonelik_pasif'));
-o.sonuc('pasifte tahsilat → abonelik_pasif', hata(await o.olarak(U.calisanA, `select tahsilat_kaydet($1, 1000, 'nakit')`, [M.m1A]), 'abonelik_pasif'));
+o.sonuc('pasifte tahsilat → abonelik_pasif', hata(await o.olarak(U.calisanA, `select odeme_ekle($1, 1000, 'nakit')`, [M.m1A]), 'abonelik_pasif'));
 o.sonuc('pasifte kampanya → abonelik_pasif', hata(await o.olarak(U.sahipA, `select kampanya_gonder('X', 'Y', null, $1)`, [D.A]), 'abonelik_pasif'));
 o.sonuc('pasifte davet → abonelik_pasif', hata(await o.olarak(U.sahipA, `select davet_olustur($1)`, [M.m2A]), 'abonelik_pasif'));
 o.sonuc('pasifte okuma çalışır', (await o.olarak(U.sahipA, 'select id from is_emirleri')).rows?.length === 1);

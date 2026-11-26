@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema.sql → guvenlik.sql → islemler.sql → izinler.sql
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → izinler (altısı da).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -18,6 +18,7 @@ revoke execute on function teklif_kalem_denetimi() from authenticated;
 revoke execute on function teslim_kilidi() from authenticated;
 revoke execute on function is_emri_teslim_kilidi() from authenticated;
 revoke execute on function musteri_korunan_alanlar() from authenticated;
+revoke execute on function is_emri_korunan_alanlar() from authenticated;
 revoke execute on function dukkan_korunan_alanlar() from authenticated;
 -- Uygulama SQL yardımcıları: yalnız diğer güvenli fonksiyonların içinden çağrılır
 revoke execute on function musteri_coz(uuid, jsonb) from authenticated;
@@ -33,9 +34,13 @@ revoke execute on function kalem_teklifte_mi(uuid, uuid) from authenticated;
 revoke execute on function kalem_stogunu_esitle(is_emri_kalemleri) from authenticated;
 revoke execute on function teklif_onay_metni(uuid) from authenticated;
 revoke execute on function teklif_karari_uygula(uuid, text, text, text) from authenticated;
+revoke execute on function teklif_kalem_karari_uygula(uuid, uuid[], text, text) from authenticated;
+revoke execute on function teklif_karar_metni(uuid, uuid[]) from authenticated;
 revoke execute on function onay_tl(bigint) from authenticated;
 -- Cari ve şablon iç yardımcıları (Task 5): yalnız odeme_ekle / is_emri_teslim_et / tetikleyici içinden
 revoke execute on function tahsilat_yaz(uuid, bigint, text, uuid, timestamptz) from authenticated;
+-- Plan 1 tahsilatı: tahsilat_yaz'ın denetimlerini (iş emri aynı müşteri, yöntem, kasa açıklaması) atlar; uygulama odeme_ekle kullanır
+revoke execute on function tahsilat_kaydet(uuid, bigint, text, uuid, text) from authenticated;
 revoke execute on function varsayilan_sablonlar() from authenticated;
 revoke execute on function varsayilan_sablonlari_ekle() from authenticated;
 revoke execute on function j_sablon(mesaj_sablonlari) from authenticated;
@@ -53,3 +58,4 @@ revoke execute on function davet_eslesen(text, text) from authenticated;
 revoke execute on function hesap_baska_dukkanda_mi(uuid, uuid) from authenticated;
 revoke execute on function hesap_oturumlarini_kapat(uuid) from authenticated;
 revoke execute on function hesap_kimligi_bul(text) from authenticated;
+revoke execute on function davet_kullan_kurtarma(text, text, uuid) from authenticated;

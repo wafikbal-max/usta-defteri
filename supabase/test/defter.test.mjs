@@ -36,12 +36,14 @@ const miktar = await o.olarak(U.calisanA, 'select * from stok_miktarlari($1)', [
 o.sonuc('çalışan stok miktarını fonksiyonla görür (maliyetsiz)', Number(miktar.rows?.[0]?.miktar) === 10 && !('birim_maliyet' in (miktar.rows?.[0] ?? {})), JSON.stringify(miktar));
 o.sonuc('sahipB stok_miktarlari(A) çağıramaz', engellendi(await o.olarak(U.sahipB, 'select * from stok_miktarlari($1)', [D.A])));
 
-// Tahsilat
-const t = await o.olarak(U.calisanA, `select tahsilat_kaydet($1, 50000, 'nakit', $2, 'Kısmi') as id`, [M.m1A, IE1]);
-o.sonuc('çalışan tahsilat kaydeder', !!t.rows?.[0]?.id, JSON.stringify(t));
+// Tahsilat (Plan 2: istemci odeme_ekle kullanır; tahsilat_kaydet yalnız sunucu içinden)
+const tO = await o.olarak(U.calisanA, `select odeme_ekle($1, 50000, 'nakit', $2) as e`, [M.m1A, IE1]);
+const t = { rows: tO.rows ? [{ id: tO.rows[0]?.e?.id }] : undefined };
+o.sonuc('çalışan tahsilat kaydeder', !!t.rows?.[0]?.id, JSON.stringify(tO));
 const kasaGiris = await o.q(`select count(*)::int as n from kasa_hareketleri where cari_hareket_id = $1 and yon = 'giris' and tutar = 50000`, [t.rows?.[0]?.id]);
 o.sonuc('tahsilat aynı işlemde kasaya girer', kasaGiris[0].n === 1);
-o.sonuc('sıfır tahsilat reddedilir', !!(await o.olarak(U.calisanA, `select tahsilat_kaydet($1, 0, 'nakit') as id`, [M.m1A])).hata);
+o.sonuc('sıfır tahsilat reddedilir', !!(await o.olarak(U.calisanA, `select odeme_ekle($1, 0, 'nakit') as id`, [M.m1A])).hata);
+o.sonuc('çalışan tahsilat_kaydet fonksiyonunu doğrudan çağıramaz', !!(await o.olarak(U.calisanA, `select tahsilat_kaydet($1, 1000, 'nakit') as id`, [M.m1A])).hata);
 o.sonuc('çalışan cari hareket silemez', engellendi(await o.olarak(U.calisanA, 'delete from cari_hareketler where id = $1 returning id', [t.rows?.[0]?.id])));
 o.sonuc('kasacı cari hareket silebilir', (await o.olarak(U.kasaciA, 'delete from cari_hareketler where id = $1 returning id', [t.rows?.[0]?.id])).rows?.length === 1);
 

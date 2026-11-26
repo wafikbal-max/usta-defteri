@@ -21,7 +21,7 @@ o.sonuc('onaylanan kalem onaylı, diğeri onaysız ama kayıtta', kal.length ===
 const tkS = (await o.q('select durum, karar_yolu from teklifler where id = $1', [TK]))[0];
 o.sonuc('teklif onaylandi, yol musteri_uygulama', tkS.durum === 'onaylandi' && tkS.karar_yolu === 'musteri_uygulama', JSON.stringify(tkS));
 const onay = (await o.q('select onay_metni, karar from onay_kayitlari where teklif_id = $1', [TK]))[0];
-o.sonuc('onay metninde iş emri no, reddedilen kalem ve toplam var', !!onay && onay.onay_metni.includes('2026-0009') && onay.onay_metni.includes('reddedildi') && onay.onay_metni.includes('1.800,00'), JSON.stringify(onay));
+o.sonuc('onay metninde iş emri no, onaylanan toplam ve reddedilen kalem var', !!onay && onay.onay_metni.includes('2026-0009') && onay.onay_metni.includes('1.800 ₺ toplam tutarı onaylıyorum') && onay.onay_metni.includes('Reddedilen: Disk (2 adet).'), JSON.stringify(onay));
 o.sonuc('ikinci karar → teklif_kapali', hata(await o.olarak(U.m1, 'select teklif_karari_ver($1, $2)', [TK, [K2]]), 'teklif_kapali'));
 const TK2 = '00000000-0000-0000-0000-00000000aa02';
 await o.q(`insert into teklifler (id, dukkan_id, is_emri_id, kalem_idler) values ($1, $2, $3, $4)`, [TK2, D.A, IE, [K2]]);

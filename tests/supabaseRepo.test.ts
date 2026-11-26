@@ -509,7 +509,10 @@ describe('Supabase repo: stok, parçacı ve kasa', () => {
     await expect(calisan.paySupplier({ supplierId: parcaci.id, amount: 100, method: 'nakit' })).rejects.toThrow('Kasa yetkiniz yok.');
     await expect(calisan.addExpense({ amount: 100, method: 'nakit', category: 'kira', description: '' })).rejects.toThrow('Kasa yetkiniz yok.');
     await expect(calisan.closeDay({ date: '2026-11-26', countedCash: 0, note: '' })).rejects.toThrow('Kasa yetkiniz yok.');
-    await expect(calisan.isDayClosed('2026-11-26')).rejects.toThrow('Kasa yetkiniz yok.');
+    // Kapalı gün sorusu para göstermez: kasa yetkisiz çalışan da tahsilat/teslim ödemesi alırken uyarıyı görür
+    expect(await calisan.isDayClosed('2026-11-26')).toBe(false);
+    await sahip.closeDay({ date: '2026-11-26', countedCash: 0, note: '' });
+    expect(await calisan.isDayClosed('2026-11-26')).toBe(true);
     await expect(calisan.getSupplierDetail(parcaci.id)).rejects.toThrow('Kasa yetkiniz yok.');
     const gider = await sahip.addExpense({ amount: 100, method: 'nakit', category: 'kira', description: '' });
     await expect(calisan.deleteCashEntry(gider.id)).rejects.toThrow('Kasa yetkiniz yok.');

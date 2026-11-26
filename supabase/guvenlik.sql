@@ -366,10 +366,17 @@ create trigger teklif_kalem_denetimi before insert or update on teklifler for ea
 -- 3) Teslim edilmiş iş emri ve kalemleri kilitli (istemciden doğrudan yazmada)
 create or replace function teslim_kilidi() returns trigger
   language plpgsql set search_path = public as $$ -- invoker: current_user istemci mi (authenticated) yoksa güvenilir fonksiyon mu ayırt edilir
-declare v_ie uuid := case when tg_op = 'DELETE' then old.is_emri_id else new.is_emri_id end;
 begin
-  if current_user = 'authenticated' and exists (select 1 from is_emirleri where id = v_ie and durum = 'teslim') then
-    raise exception 'is_emri_kilitli';
+  if current_user = 'authenticated' then
+    -- Kalem başka iş emrine taşınamaz (teslim edilmiş emrin kalemi açık emre kaçırılamaz)
+    if tg_op = 'UPDATE' and new.is_emri_id is distinct from old.is_emri_id then raise exception 'dogrudan_degisiklik_yok'; end if;
+    -- Hem eski hem yeni iş emri denetlenir
+    if exists (select 1 from is_emirleri
+                where durum = 'teslim'
+                  and id in (case when tg_op = 'INSERT' then null else old.is_emri_id end,
+                             case when tg_op = 'DELETE' then null else new.is_emri_id end)) then
+      raise exception 'is_emri_kilitli';
+    end if;
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end $$;
@@ -384,6 +391,23 @@ begin
 end $$;
 drop trigger if exists is_emri_teslim_kilidi on is_emirleri;
 create trigger is_emri_teslim_kilidi before update or delete on is_emirleri for each row execute function is_emri_teslim_kilidi();
+
+-- 3b) İş emrinin durumu, numarası, müşterisi, aracı ve tarihleri yalnız güvenli fonksiyonlarla değişir
+-- (teslim: borç + durum geçmişi + takip süresi tek işlemde; doğrudan yazım bunları atlardı).
+-- Fonksiyonlar security definer olduğu için current_user sahiptir, etkilenmez.
+create or replace function is_emri_korunan_alanlar() returns trigger
+  language plpgsql set search_path = public as $$ -- invoker: current_user istemci mi (authenticated) yoksa güvenilir fonksiyon mu ayırt edilir
+begin
+  if current_user = 'authenticated' and (
+       new.durum is distinct from old.durum or new.no is distinct from old.no or
+       new.musteri_id is distinct from old.musteri_id or new.arac_id is distinct from old.arac_id or
+       new.hazir_tarihi is distinct from old.hazir_tarihi or new.teslim_tarihi is distinct from old.teslim_tarihi) then
+    raise exception 'dogrudan_degisiklik_yok';
+  end if;
+  return new;
+end $$;
+drop trigger if exists is_emri_korunan_alanlar on is_emirleri;
+create trigger is_emri_korunan_alanlar before update on is_emirleri for each row execute function is_emri_korunan_alanlar();
 
 -- 4) Onay kanıtı değişmez: üyeler yalnız okur ve ekler
 drop policy if exists onay_kayitlari_uye on onay_kayitlari;

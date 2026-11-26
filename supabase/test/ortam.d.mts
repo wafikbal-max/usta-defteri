@@ -8,5 +8,5 @@ export interface TestOrtami {
   kullaniciEkle(id: string, email?: string | null): Promise<unknown>;
 }
 export const SQL_DOSYALARI: string[];
-export function kur(): Promise<TestOrtami>;
+export function kur(secenek?: { dosyalar?: string[]; tekrar?: number }): Promise<TestOrtami>;
 export const engellendi: (r: SqlSonucu) => boolean;

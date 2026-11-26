@@ -592,8 +592,9 @@ const yetkisizDenemeler = [
   ['gider_ekle', 'gider_ekle', '$1::uuid, $2::jsonb', D.A, JSON.stringify({ amount: 100, method: 'nakit', category: 'kira', description: '' })],
   ['kasa_kaydi_sil', 'kasa_kaydi_sil', '$1::uuid', k2330],
   ['gun_sonu_kapat', 'gun_sonu_kapat', `$1::uuid, $2::date, 100::bigint, ''`, D.A, '2019-01-01'],
-  ['gun_kapali_mi', 'gun_kapali_mi', '$1::uuid, $2::date', D.A, '2019-01-01'],
 ];
+// gun_kapali_mi yalnız üyelik ister (evet/hayır para göstermez): çalışan tahsilat alırken kapalı gün uyarısını görür
+o.sonuc('kasa yetkisiz çalışan gun_kapali_mi çağırabilir', (await cagir(U.calisanA, 'gun_kapali_mi', '$1::uuid, $2::date', D.A, '2019-01-01')).rows?.[0]?.s === false);
 for (const [ad, fn, imza, ...p] of yetkisizDenemeler)
   o.sonuc(`kasa yetkisiz çalışan ${ad} çağıramaz → kasa_yetkisi_yok`, hata(await cagir(U.calisanA, fn, imza, ...p), 'kasa_yetkisi_yok'));
 o.sonuc('reddedilen denemeler kayıt yazmadı', (await o.q(`select count(*)::int as n from gun_sonlari where dukkan_id = $1`, [D.A]))[0].n === 0

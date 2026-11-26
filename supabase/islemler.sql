@@ -41,6 +41,8 @@ create or replace function davet_kullan(p_telefon text, p_kod text, p_kullanici 
 declare v_musteri uuid;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  -- Aynı hesaba bağlama ve kurtarma (giris.sql davet_kullan_kurtarma) sırayla çalışır
+  perform pg_advisory_xact_lock(hashtextextended('hesap:' || p_kullanici::text, 0));
   -- Tüketim tek ve koşullu UPDATE: aynı kod iki eşzamanlı istekte yalnız bir kez başarılı olur
   update davetler d set kullanildi = now()
    where d.id = davet_eslesen(p_telefon, p_kod)
@@ -434,32 +436,19 @@ end $$;
 -- =====================================================================
 -- Müşteri işlemleri: teklif kararı, acil çağrı, kendi bilgileri; dükkân: kampanya
 -- =====================================================================
--- Müşteri teklifteki kalemleri tek tek onaylar/reddeder; metin sunucuda üretilir
+-- Müşteri teklifteki kalemleri tek tek onaylar/reddeder. Usta ve takip bağlantısıyla aynı kalem bazlı ortak yol
+-- (uygulama.sql teklif_kalem_karari_uygula): onaylananlar işlenir, reddedilenlerin stoğu döner, iş emri "serviste" olur.
 create or replace function teklif_karari_ver(p_teklif uuid, p_onaylanan_kalemler uuid[]) returns void
   language plpgsql security definer set search_path = public as $$
-declare t teklifler; v_no text; v_plaka text; v_metin text; v_toplam bigint; v_onayli int;
+declare t teklifler;
 begin
-  select * into t from teklifler where id = p_teklif for update;
+  select * into t from teklifler where id = p_teklif;
   if t.id is null or t.is_emri_id not in (select benim_is_emirlerim()) then raise exception 'yetki_yok'; end if;
+  -- Kilit sırası bütün yollarda aynı: önce iş emri, sonra teklif
+  perform 1 from is_emirleri where id = t.is_emri_id for update;
+  select * into t from teklifler where id = p_teklif for update;
   if t.durum <> 'bekliyor' then raise exception 'teklif_kapali'; end if;
-  p_onaylanan_kalemler := coalesce(p_onaylanan_kalemler, '{}');
-  update is_emri_kalemleri set onayli = true, guncelleme = now()
-   where id = any (t.kalem_idler) and id = any (p_onaylanan_kalemler) and is_emri_id = t.is_emri_id;
-  select i.no, a.plaka into v_no, v_plaka from is_emirleri i join araclar a on a.id = i.arac_id where i.id = t.is_emri_id;
-  select string_agg(k.aciklama || ' x' || k.adet || ': ' ||
-                    case when k.id = any (p_onaylanan_kalemler) then 'onaylandı' else 'reddedildi' end, '; ' order by k.olusturma, k.aciklama),
-         coalesce(sum(kalem_brut(k.adet, k.birim_fiyat, k.kdv_orani)) filter (where k.id = any (p_onaylanan_kalemler)), 0),
-         count(*) filter (where k.id = any (p_onaylanan_kalemler))
-    into v_metin, v_toplam, v_onayli
-    from is_emri_kalemleri k where k.id = any (t.kalem_idler) and k.is_emri_id = t.is_emri_id;
-  update teklifler set durum = case when v_onayli > 0 then 'onaylandi' else 'reddedildi' end,
-                       karar_tarihi = now(), karar_yolu = 'musteri_uygulama'
-   where id = t.id;
-  insert into onay_kayitlari (dukkan_id, teklif_id, is_emri_id, karar_yolu, karar, kullanici_bilgisi, onay_metni)
-    values (t.dukkan_id, t.id, t.is_emri_id, 'musteri_uygulama',
-            case when v_onayli > 0 then 'onaylandi' else 'reddedildi' end, 'uygulama',
-            'İş emri ' || v_no || ' (' || v_plaka || '): ' || coalesce(v_metin, '-') ||
-            '. Onaylanan toplam: ' || tl_bicim(v_toplam) || ' (KDV dahil)');
+  perform teklif_kalem_karari_uygula(t.id, coalesce(p_onaylanan_kalemler, '{}'), 'musteri_uygulama', 'uygulama');
 end $$;
 
 create or replace function acil_cagri_olustur(p_dukkan uuid, p_arac uuid, p_enlem numeric, p_boylam numeric, p_not text) returns uuid
