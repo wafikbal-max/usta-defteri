@@ -22,3 +22,6 @@ revoke execute on function dukkan_korunan_alanlar() from authenticated;
 revoke execute on function musteri_coz(uuid, jsonb) from authenticated;
 revoke execute on function musteri_bakiyesi(uuid) from authenticated;
 revoke execute on function j_kalem(is_emri_kalemleri) from authenticated;
+revoke execute on function dogrudan_is_emri_yok() from authenticated;
+revoke execute on function is_emri_kilitle(uuid) from authenticated;
+revoke execute on function j_stok_hareketi(stok_hareketleri) from authenticated;

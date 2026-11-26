@@ -2,15 +2,15 @@
  * Müşteri carisi: ödemeler (kasa girişiyle birlikte), bakiyeler, veresiye.
  */
 import { averageCollectionDays, customerBalance } from '../../domain/ledger';
-import type { ID, LedgerEntry } from '../../domain/types';
+import type { Customer, ID, LedgerEntry } from '../../domain/types';
 import { nowISO } from '../../lib/id';
-import { RepoError, type Debtor, type Repo } from '../types';
+import { RepoError, type Debtor, type PaymentInput, type Repo } from '../types';
 import { assertAmount, type Ctx } from './context';
 
 export function ledgerRepo(
   ctx: Ctx,
 ): Pick<Repo, 'addPayment' | 'deletePayment' | 'getCustomerBalance' | 'getAverageCollectionDays' | 'listDebtors'> {
-  const { db, write, rw, base, mustGet } = ctx;
+  const { db, write, rw, mustGet } = ctx;
   const ledgerOf = (customerId: ID) => db.ledger.where('customerId').equals(customerId).toArray();
 
   return {
@@ -19,30 +19,7 @@ export function ledgerRepo(
         assertAmount(input.amount);
         return rw(async () => {
           const customer = await mustGet(db.customers.get(input.customerId), 'Müşteri');
-          const at = input.date ?? nowISO();
-          const entry: LedgerEntry = {
-            ...base(customer.shopId),
-            customerId: customer.id,
-            workOrderId: input.workOrderId,
-            kind: 'odeme',
-            amount: input.amount,
-            method: input.method,
-            date: at,
-          };
-          await db.ledger.add(entry);
-          // KURAL: her ödeme aynı tutar ve yöntemle kasaya girer (aynı işlemde)
-          await db.cashEntries.add({
-            ...base(customer.shopId),
-            direction: 'giris',
-            amount: input.amount,
-            method: input.method,
-            category: 'tahsilat',
-            description: customer.name,
-            date: at,
-            ledgerEntryId: entry.id,
-            workOrderId: input.workOrderId,
-          });
-          return entry;
+          return writePayment(ctx, customer, input);
         });
       }),
 
@@ -87,4 +64,36 @@ export function ledgerRepo(
       return debtors.sort((a, b) => b.balance - a.balance);
     },
   };
+}
+
+/**
+ * Ödeme + kasa girişi. Transaction içinde çağrılır (addPayment ve teslimdeki tahsilat aynı yolu kullanır).
+ * Tutar önceden doğrulanmış olmalı.
+ */
+export async function writePayment(ctx: Ctx, customer: Customer, input: PaymentInput): Promise<LedgerEntry> {
+  const { db, base } = ctx;
+  const at = input.date ?? nowISO();
+  const entry: LedgerEntry = {
+    ...base(customer.shopId),
+    customerId: customer.id,
+    workOrderId: input.workOrderId,
+    kind: 'odeme',
+    amount: input.amount,
+    method: input.method,
+    date: at,
+  };
+  await db.ledger.add(entry);
+  // KURAL: her ödeme aynı tutar ve yöntemle kasaya girer (aynı işlemde)
+  await db.cashEntries.add({
+    ...base(customer.shopId),
+    direction: 'giris',
+    amount: input.amount,
+    method: input.method,
+    category: 'tahsilat',
+    description: customer.name,
+    date: at,
+    ledgerEntryId: entry.id,
+    workOrderId: input.workOrderId,
+  });
+  return entry;
 }

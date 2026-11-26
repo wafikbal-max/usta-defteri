@@ -14,6 +14,12 @@ describe('sqlHatasiniCevir', () => {
     ['musteri_bulunamadi', 'Müşteri bulunamadı.'],
     ['ayni_sahip', 'Araç zaten bu müşteride.'],
     ['gecersiz_bilgi', 'Bilgiler eksik ya da hatalı.'],
+    ['is_emri_bulunamadi', 'İş emri bulunamadı.'],
+    ['bekleyen_teklif_var', 'Önce bekleyen teklif için müşterinin cevabını işleyin.'],
+    ['tutar_gecersiz', 'Tutar sıfırdan büyük olmalı.'],
+    ['durum_gecilemez', 'Bu duruma buradan geçilemez.'],
+    ['teslim_icin_teslim_et', 'Teslim için "Teslim et" düğmesini kullanın.'],
+    ['dogrudan_is_emri_yok', 'İş emri yalnız uygulamadan açılabilir.'],
   ])('%s anahtarını Türkçe metne çevirir', (anahtar, metin) => {
     const e = sqlHatasiniCevir(`ERROR: ${anahtar}`);
     expect(e).toBeInstanceOf(RepoError);

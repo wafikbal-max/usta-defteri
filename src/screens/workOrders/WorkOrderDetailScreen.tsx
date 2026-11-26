@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repo, type WorkOrderDetail } from '../../data/repo';
 import { lineNet } from '../../domain/money';
-import type { LedgerEntry, TemplateKey, WorkOrderItem, WorkOrderStatus } from '../../domain/types';
+import type { Kurus, LedgerEntry, PaymentMethod, TemplateKey, WorkOrderItem, WorkOrderStatus } from '../../domain/types';
 import { STATUS_LABELS } from '../../domain/workOrder';
 import { useQuery } from '../../hooks/useQuery';
 import { buildTemplateVars, useWhatsApp } from '../../hooks/useWhatsApp';
-import { formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney, parseMoney } from '../../lib/format';
+import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
+import { Field, MoneyInput, Segmented } from '../../ui/Fields';
 import { formatPhone } from '../../lib/phone';
 import { fillTemplate } from '../../lib/template';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -16,7 +18,7 @@ import { Card, EmptyState, Loading, Money, Screen, Section } from '../../ui/Layo
 import { Plate } from '../../ui/Plate';
 import { StatusChip, StatusSteps } from '../../ui/Status';
 import s from '../screens.module.css';
-import { METHOD_LABELS } from '../shared/options';
+import { METHOD_LABELS, METHOD_OPTIONS } from '../shared/options';
 import { PaymentSheet } from '../shared/PaymentSheet';
 import { ProfitRow } from './ProfitRow';
 import { QuoteHistory, TrackingSection } from './TrackingSection';
@@ -51,6 +53,7 @@ export function WorkOrderDetailScreen() {
   const [itemSheet, setItemSheet] = useState<{ item: WorkOrderItem | null } | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [deliverOpen, setDeliverOpen] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
 
   if (loading && !d) return <Screen title="İş emri" back><Loading /></Screen>;
@@ -86,17 +89,9 @@ export function WorkOrderDetailScreen() {
 
   const changeStatus = async (to: WorkOrderStatus) => {
     if (to === 'teslim') {
-      const yes = await confirm({
-        title: 'Araç teslim edilsin mi?',
-        message: (
-          <>
-            <strong>{formatMoney(totals.gross)}</strong> borç olarak <strong>{customer.name}</strong> hesabına yazılacak.
-            Teslimden sonra iş emri değiştirilemez.
-          </>
-        ),
-        confirmText: 'Teslim et',
-      });
-      if (!yes) return;
+      // Teslim onayı ödeme alanıyla birlikte: teslim + borç + (varsa) ödeme tek işlemde yazılır
+      setDeliverOpen(true);
+      return;
     }
     const ok = await run(() => repo.setWorkOrderStatus(wo.id, to), `Durum: ${STATUS_LABELS[to]}`);
     if (ok && to === 'hazir') {
@@ -369,6 +364,13 @@ export function WorkOrderDetailScreen() {
         suggested={Math.max(remaining, 0)}
         balance={d.customerBalance}
       />
+      <DeliverSheet
+        open={deliverOpen}
+        onClose={() => setDeliverOpen(false)}
+        workOrderId={wo.id}
+        customerName={customer.name}
+        total={totals.gross}
+      />
       <MessagePicker open={messagesOpen} onClose={() => setMessagesOpen(false)} varsFor={varsFor} onSend={send} />
     </Screen>
   );
@@ -409,6 +411,90 @@ function MessagePicker({
           </div>
         </Card>
       ))}
+    </BottomSheet>
+  );
+}
+
+/**
+ * Teslim onayı. İsteğe bağlı olarak o an alınan ödeme de yazılır (PaymentSheet ile aynı alanlar);
+ * teslim, borç ve ödeme repo'da tek işlemde kaydedilir.
+ */
+function DeliverSheet({
+  open,
+  onClose,
+  workOrderId,
+  customerName,
+  total,
+}: {
+  open: boolean;
+  onClose: () => void;
+  workOrderId: string;
+  customerName: string;
+  total: Kurus;
+}) {
+  const run = useAction();
+  const guard = useClosedDayGuard();
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('nakit');
+  const [error, setError] = useState<string>();
+
+  // Her açılışta formu sıfırla (ödeme boş: alınmadıysa tamamı borç kalır)
+  useEffect(() => {
+    if (open) {
+      setAmount('');
+      setMethod('nakit');
+      setError(undefined);
+    }
+  }, [open]);
+
+  const submit = async () => {
+    let payment: { amount: Kurus; method: PaymentMethod } | undefined;
+    if (amount.trim()) {
+      const kurus = parseMoney(amount);
+      if (!kurus || kurus <= 0) {
+        setError('Tutarı yazın ya da boş bırakın. Örnek: 1500 ya da 1.500,50');
+        return;
+      }
+      if (!(await guard())) return;
+      payment = { amount: kurus, method };
+    }
+    const ok = await run(
+      () => repo.deliverWorkOrder(workOrderId, payment),
+      payment ? `Teslim edildi, ${formatMoney(payment.amount)} ödeme alındı` : 'Teslim edildi',
+    );
+    if (ok) onClose();
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title="Araç teslim edilsin mi?"
+      onSubmit={submit}
+      footer={
+        <>
+          <Button onClick={onClose}>Vazgeç</Button>
+          <Button type="submit" variant="primary">
+            Teslim et
+          </Button>
+        </>
+      }
+    >
+      <p style={{ margin: 0 }}>
+        <strong className="num">{formatMoney(total)}</strong> borç olarak <strong>{customerName}</strong> hesabına yazılacak.
+        Teslimden sonra iş emri değiştirilemez.
+      </p>
+      <Field label="Şimdi alınan ödeme (isteğe bağlı)" error={error}>
+        <MoneyInput value={amount} onChange={setAmount} />
+      </Field>
+      {amount.trim() !== '' && (
+        <Field label="Nasıl ödedi?" group>
+          <Segmented label="Ödeme yöntemi" value={method} onChange={setMethod} options={METHOD_OPTIONS} />
+        </Field>
+      )}
+      <p className={s.small} style={{ margin: 0 }}>
+        Ödeme aynı yöntemle kasaya da girer.
+      </p>
     </BottomSheet>
   );
 }

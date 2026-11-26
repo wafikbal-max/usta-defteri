@@ -2,10 +2,16 @@
  * İş emri sözleşmesi: numara, kalem toplamı, teslim, kilit.
  * Dexie ve Supabase repo'ları aynı sözleşmeyi koşar: `yeni` her çağrıda boş bir dükkânlık repo verir.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { Repo } from '../../src/data/types';
+import { beforeEach, describe, expect, it as vit } from 'vitest';
+import { RepoError, type Repo } from '../../src/data/types';
+import { dayKey } from '../../src/lib/date';
 
-export function isEmriSozlesmesi(yeni: () => Promise<Repo>): void {
+/**
+ * `atla`: bu repo için henüz çalışamayan testlerin adları (bağımlı olduğu metot başka görevde yazılıyor).
+ * Dexie hepsini koşar; atlama yalnız geçici ve sebebi çağıran yerde yazılıdır.
+ */
+export function isEmriSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: { atla?: string[] } = {}): void {
+  const it = (ad: string, govde: () => Promise<void>) => (atla.includes(ad) ? vit.skip(ad, govde) : vit(ad, govde));
   let repo: Repo;
   beforeEach(async () => {
     repo = await yeni();
@@ -74,6 +80,87 @@ export function isEmriSozlesmesi(yeni: () => Promise<Repo>): void {
       expect(await repo.getCustomerBalance(wo.customerId)).toBe(70000);
       const d = (await repo.getWorkOrderDetail(wo.id))!;
       expect(d.paidForWorkOrder).toBe(50000);
+    });
+  });
+
+  describe('teslim (deliverWorkOrder)', () => {
+    /** Teslimden önce yazılan kayıtları sayar: hiçbir şey yazılmadığını göstermek için */
+    async function kayitlar(woId: string, customerId: string) {
+      const d = (await repo.getWorkOrderDetail(woId))!;
+      return {
+        status: d.workOrder.status,
+        ledger: d.ledger.length,
+        balance: await repo.getCustomerBalance(customerId),
+        cash: (await repo.getCashDay(dayKey())).entries.length,
+      };
+    }
+
+    it('ödemesiz teslim: borç = onaylı toplam, kasa girişi yok', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Balata', qty: 1, unitPrice: 100000 });
+      await repo.deliverWorkOrder(wo.id);
+      const d = (await repo.getWorkOrderDetail(wo.id))!;
+      expect(d.workOrder.status).toBe('teslim');
+      expect(d.workOrder.deliveredAt).not.toBeNull();
+      expect(d.ledger.map((l) => [l.kind, l.amount])).toEqual([['borc', 120000]]);
+      expect(await repo.getCustomerBalance(wo.customerId)).toBe(120000);
+      expect((await repo.getCashDay(dayKey())).entries).toHaveLength(0);
+    });
+
+    it('ödemeli teslim: borç + ödeme + nakit kasa girişi aynı anda yazılır', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Balata', qty: 1, unitPrice: 100000 });
+      await repo.deliverWorkOrder(wo.id, { amount: 50000, method: 'nakit' });
+      const d = (await repo.getWorkOrderDetail(wo.id))!;
+      expect(d.ledger.map((l) => l.kind).sort()).toEqual(['borc', 'odeme']);
+      expect(d.paidForWorkOrder).toBe(50000);
+      expect(await repo.getCustomerBalance(wo.customerId)).toBe(120000 - 50000);
+      const kasa = (await repo.getCashDay(dayKey())).entries;
+      expect(kasa).toHaveLength(1);
+      expect(kasa[0].entry).toMatchObject({ direction: 'giris', amount: 50000, method: 'nakit', category: 'tahsilat' });
+    });
+
+    it('teslimde ödeme borçtan büyük olabilir (eski borç da ödenir)', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'İşçilik', qty: 1, unitPrice: 10000 });
+      await repo.deliverWorkOrder(wo.id, { amount: 20000, method: 'kart' });
+      expect(await repo.getCustomerBalance(wo.customerId)).toBe(12000 - 20000);
+    });
+
+    it('bekleyen teklif varken teslim reddedilir, hiçbir kayıt yazılmaz', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Balata', qty: 1, unitPrice: 100000 });
+      const ek = await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Disk', qty: 1, unitPrice: 50000 });
+      await repo.createQuote(wo.id, [ek.id]);
+      const once = await kayitlar(wo.id, wo.customerId);
+      const hata = repo.deliverWorkOrder(wo.id, { amount: 50000, method: 'nakit' });
+      await expect(hata).rejects.toThrow(RepoError);
+      await expect(hata).rejects.toThrow('Önce bekleyen teklif için müşterinin cevabını işleyin.');
+      expect(await kayitlar(wo.id, wo.customerId)).toEqual(once);
+    });
+
+    it('sıfır tutarlı ödemeyle teslim reddedilir, hiçbir kayıt yazılmaz', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Balata', qty: 1, unitPrice: 100000 });
+      const once = await kayitlar(wo.id, wo.customerId);
+      await expect(repo.deliverWorkOrder(wo.id, { amount: 0, method: 'nakit' })).rejects.toThrow(RepoError);
+      await expect(repo.deliverWorkOrder(wo.id, { amount: -100, method: 'nakit' })).rejects.toThrow(RepoError);
+      expect(await kayitlar(wo.id, wo.customerId)).toEqual(once);
+    });
+
+    it('toplam sıfırsa borç yazılmaz', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.deliverWorkOrder(wo.id);
+      const d = (await repo.getWorkOrderDetail(wo.id))!;
+      expect(d.workOrder.status).toBe('teslim');
+      expect(d.ledger).toHaveLength(0);
+    });
+
+    it('teslimden sonra şikâyet değiştirilemez, ikinci teslim reddedilir', async () => {
+      const { wo } = await newVehicleWithOrder();
+      await repo.deliverWorkOrder(wo.id);
+      await expect(repo.updateComplaint(wo.id, 'Yeni')).rejects.toThrow('Teslim edilmiş iş emri değiştirilemez.');
+      await expect(repo.deliverWorkOrder(wo.id)).rejects.toThrow('Teslim edilmiş iş emri değiştirilemez.');
     });
   });
 }

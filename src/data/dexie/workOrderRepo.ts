@@ -8,13 +8,26 @@ import { workOrderProfit } from '../../domain/profit';
 import { buildReceipt } from '../../domain/receipt';
 import { deliveryDebtAmount, takeWorkOrderNo } from '../../domain/rules';
 import { consentFor, linkExpiry } from '../../domain/tracking';
-import type { ApprovalRecord, ID, Quote, QuoteDecider, QuoteDecision, WorkOrder, WorkOrderItem } from '../../domain/types';
+import type {
+  ApprovalRecord,
+  ID,
+  Kurus,
+  PaymentMethod,
+  Quote,
+  QuoteDecider,
+  QuoteDecision,
+  WorkOrder,
+  WorkOrderItem,
+} from '../../domain/types';
 import { canChangeStatus, STATUS_LABELS } from '../../domain/workOrder';
 import { nowISO } from '../../lib/id';
 import { RepoError, type NewItemInput, type Repo, type WorkOrderSummary } from '../types';
-import type { Ctx } from './context';
+import { assertAmount, type Ctx } from './context';
+import { writePayment } from './ledgerRepo';
 import { stockTargetOf, syncItemStock } from './stockRepo';
 import { recordPurchase, updateItemPurchase } from './supplierRepo';
+
+const PAYMENT_METHODS: PaymentMethod[] = ['nakit', 'kart', 'havale'];
 
 type ItemFields = Omit<NewItemInput, 'workOrderId' | 'purchasePayment'>;
 /** Doğrulanmış kalem alanları (KDV oranı artık kesin) */
@@ -57,6 +70,7 @@ export function workOrderRepo(
   | 'listOpenWorkOrders'
   | 'getWorkOrderDetail'
   | 'setWorkOrderStatus'
+  | 'deliverWorkOrder'
   | 'updateComplaint'
   | 'addItem'
   | 'updateItem'
@@ -104,6 +118,53 @@ export function workOrderRepo(
   /** Reddedilmiş kalem: onaysız ve bekleyen teklifte değil */
   async function isRejected(item: WorkOrderItem) {
     return !item.approved && !(await inPendingQuote(item));
+  }
+
+  async function assertNoPendingQuote(workOrderId: ID) {
+    const pending = await db.quotes
+      .where('workOrderId')
+      .equals(workOrderId)
+      .and((q) => q.status === 'bekliyor')
+      .count();
+    if (pending > 0) throw new RepoError('Önce bekleyen teklif için müşterinin cevabını işleyin.');
+  }
+
+  /**
+   * Teslim: durum + geçmiş + borç + (varsa) tahsilat ve kasa girişi.
+   * Transaction içinde çağrılır: biri hata verirse hiçbiri yazılmaz.
+   */
+  async function deliver(workOrderId: ID, payment?: { amount: Kurus; method: PaymentMethod }) {
+    const wo = await mustGet(db.workOrders.get(workOrderId), 'İş emri');
+    if (wo.status === 'teslim') throw new RepoError('Teslim edilmiş iş emri değiştirilemez.');
+    await assertNoPendingQuote(workOrderId);
+
+    const at = nowISO();
+    // TEMEL KURAL: teslimde onaylı kalemlerin toplamı kadar borç yazılır.
+    const items = await db.workOrderItems.where('workOrderId').equals(workOrderId).toArray();
+    const amount = deliveryDebtAmount(items);
+    if (amount > 0) {
+      await db.ledger.add({
+        ...base(wo.shopId),
+        customerId: wo.customerId,
+        workOrderId: wo.id,
+        kind: 'borc',
+        amount,
+        date: at,
+      });
+    }
+    await db.workOrders.update(workOrderId, { status: 'teslim', updatedAt: at, deliveredAt: at, readyAt: wo.readyAt ?? at });
+    await logStatus(wo, 'teslim', at);
+    // Takip bağlantısı teslimden 30 gün sonra geçersiz olur
+    await db.trackingLinks
+      .where('workOrderId')
+      .equals(workOrderId)
+      .modify((l) => {
+        if (!l.revokedAt) l.expiresAt = linkExpiry(at);
+      });
+    if (payment) {
+      const customer = await mustGet(db.customers.get(wo.customerId), 'Müşteri');
+      await writePayment(ctx, customer, { ...payment, customerId: customer.id, workOrderId: wo.id, date: at });
+    }
   }
 
   return {
@@ -209,52 +270,27 @@ export function workOrderRepo(
     setWorkOrderStatus: (workOrderId, status) =>
       write(async () =>
         rw(async () => {
+          if (status === 'teslim') return deliver(workOrderId);
           const wo = await mustGet(db.workOrders.get(workOrderId), 'İş emri');
           if (!canChangeStatus(wo.status, status)) {
             if (wo.status === 'teslim') throw new RepoError('Teslim edilmiş iş emri değiştirilemez.');
             throw new RepoError(`"${STATUS_LABELS[status]}" durumuna buradan geçilemez.`);
           }
-          const pending = await db.quotes
-            .where('workOrderId')
-            .equals(workOrderId)
-            .and((q) => q.status === 'bekliyor')
-            .count();
-          if (pending > 0) throw new RepoError('Önce bekleyen teklif için müşterinin cevabını işleyin.');
-
+          await assertNoPendingQuote(workOrderId);
           const at = nowISO();
-          const patch: Partial<WorkOrder> = { status, updatedAt: at };
-          if (status === 'hazir' || (status === 'teslim' && !wo.readyAt)) patch.readyAt = at;
-          if (status !== 'teslim' && status !== 'hazir') patch.readyAt = null;
-
-          if (status === 'teslim') {
-            // TEMEL KURAL: teslimde onaylı kalemlerin toplamı kadar borç yazılır.
-            patch.deliveredAt = at;
-            const items = await db.workOrderItems.where('workOrderId').equals(workOrderId).toArray();
-            const amount = deliveryDebtAmount(items);
-            if (amount > 0) {
-              await db.ledger.add({
-                ...base(wo.shopId),
-                customerId: wo.customerId,
-                workOrderId: wo.id,
-                kind: 'borc',
-                amount,
-                date: at,
-              });
-            }
-          }
-          await db.workOrders.update(workOrderId, patch);
+          await db.workOrders.update(workOrderId, { status, updatedAt: at, readyAt: status === 'hazir' ? at : null });
           await logStatus(wo, status, at);
-          if (status === 'teslim') {
-            // Takip bağlantısı teslimden 30 gün sonra geçersiz olur
-            await db.trackingLinks
-              .where('workOrderId')
-              .equals(workOrderId)
-              .modify((l) => {
-                if (!l.revokedAt) l.expiresAt = linkExpiry(at);
-              });
-          }
         }),
       ),
+
+    deliverWorkOrder: (workOrderId, payment) =>
+      write(async () => {
+        if (payment) {
+          assertAmount(payment.amount);
+          if (!PAYMENT_METHODS.includes(payment.method)) throw new RepoError('Ödeme yöntemi hatalı.');
+        }
+        await rw(() => deliver(workOrderId, payment));
+      }),
 
     updateComplaint: (workOrderId, complaint) =>
       write(async () => {

@@ -296,8 +296,13 @@ export interface Repo {
   openWorkOrder(input: { vehicleId: ID; complaint: string; km?: number }): Promise<WorkOrder>;
   listOpenWorkOrders(): Promise<WorkOrderSummary[]>;
   getWorkOrderDetail(workOrderId: ID): Promise<WorkOrderDetail | null>;
-  /** "teslim" durumuna geçişte borç kaydı otomatik oluşur */
+  /** "teslim" durumuna geçişte borç kaydı otomatik oluşur (ödemesiz `deliverWorkOrder`) */
   setWorkOrderStatus(workOrderId: ID, status: WorkOrderStatus): Promise<void>;
+  /**
+   * Teslim: durum + durum geçmişi + onaylı kalem toplamı kadar borç (toplam 0 ise borç yok)
+   * + varsa tahsilat ve kasa girişi TEK işlemde. Bekleyen teklif varken reddedilir.
+   */
+  deliverWorkOrder(workOrderId: ID, payment?: { amount: Kurus; method: PaymentMethod }): Promise<void>;
   updateComplaint(workOrderId: ID, complaint: string): Promise<void>;
 
   // Kalemler

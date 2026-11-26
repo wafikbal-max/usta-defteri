@@ -19,7 +19,11 @@ const s1 = await o.olarak(U.calisanA, `insert into arac_sahiplikleri (dukkan_id,
 o.sonuc('A üyesi B aracına sahiplik bağlayamaz', hata(s1, 'dukkan_uyusmazligi'), JSON.stringify(s1));
 o.sonuc('A üyesi B iş emrine takip linki açamaz', !!(await o.olarak(U.calisanA, `select takip_linki_olustur($1) as t`, [IEB])).hata);
 const ieX = await o.olarak(U.calisanA, `insert into is_emirleri (dukkan_id, no, arac_id, musteri_id) values ($1, 'X-1', $2, $3) returning id`, [D.A, AB, M.m1A]);
-o.sonuc('A üyesi B aracıyla iş emri açamaz', hata(ieX, 'dukkan_uyusmazligi'), JSON.stringify(ieX));
+// Plan 2: üyeler is_emirleri'ne doğrudan hiç yazamaz (dogrudan_is_emri_yok); dükkân uyuşmazlığını yönetici yazmasında da sına
+o.sonuc('A üyesi B aracıyla iş emri açamaz', hata(ieX, 'dukkan_uyusmazligi|dogrudan_is_emri_yok'), JSON.stringify(ieX));
+let ieY = '';
+try { await o.q(`insert into is_emirleri (dukkan_id, no, arac_id, musteri_id) values ($1, 'X-2', $2, $3)`, [D.A, AB, M.m1A]); } catch (e) { ieY = e.message; }
+o.sonuc('yönetici yazmasında da B aracıyla A iş emri olmaz → dukkan_uyusmazligi', /dukkan_uyusmazligi/.test(ieY), ieY);
 
 // C2: teklif kalemleri aynı iş emrinden olmalı
 const IE = '00000000-0000-0000-0000-00000000e301', IE2 = '00000000-0000-0000-0000-00000000e302';

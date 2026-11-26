@@ -5,20 +5,16 @@
 import { RepoError, type Repo } from '../types';
 import { aracMusteriBolumu, type AracMusteriBolumu } from './aracMusteri';
 import type { Canlilik } from './canlilik';
+import { isEmriBolumu, type IsEmriBolumu } from './isEmri';
 import type { RpcIstemcisi } from './rpc';
 
 const hazirDegil = async (): Promise<never> => {
   throw new RepoError('Henüz hazır değil.');
 };
 
-type Bekleyen = Omit<Repo, keyof AracMusteriBolumu | 'subscribe'>;
+type Bekleyen = Omit<Repo, keyof AracMusteriBolumu | keyof IsEmriBolumu | 'subscribe'>;
 
 const bekleyen: Bekleyen = {
-  openWorkOrder: hazirDegil,
-  listOpenWorkOrders: hazirDegil,
-  getWorkOrderDetail: hazirDegil,
-  setWorkOrderStatus: hazirDegil,
-  updateComplaint: hazirDegil,
   addItem: hazirDegil,
   updateItem: hazirDegil,
   deleteItem: hazirDegil,
@@ -76,6 +72,7 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
       return () => dinleyiciler.delete(listener);
     },
     ...aracMusteriBolumu(rpc, dukkanId, yaz),
+    ...isEmriBolumu(rpc, dukkanId, yaz),
     ...bekleyen,
   };
 }

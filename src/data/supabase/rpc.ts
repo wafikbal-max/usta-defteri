@@ -9,6 +9,9 @@ export interface RpcIstemcisi {
   cagir<T>(fonksiyon: string, argumanlar?: Record<string, unknown>): Promise<T>;
 }
 
+/** `is_emri_durum` reddi; iş emri bölümü bunu hangi duruma geçilemediğini yazan metne çevirir */
+export const DURUM_GECILEMEZ = 'Bu duruma buradan geçilemez.';
+
 /** SQL `raise exception 'anahtar'` anahtarı → kullanıcıya gösterilecek Türkçe metin. Sonraki görevler ekler. */
 const ANAHTAR_METINLERI: Record<string, string> = {
   yetki_yok: 'Bu işlem için yetkiniz yok.',
@@ -21,6 +24,13 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   musteri_bulunamadi: 'Müşteri bulunamadı.',
   ayni_sahip: 'Araç zaten bu müşteride.',
   gecersiz_bilgi: 'Bilgiler eksik ya da hatalı.',
+  // İş emri (Dexie workOrderRepo.ts / ledgerRepo.ts ile aynı metinler)
+  is_emri_bulunamadi: 'İş emri bulunamadı.',
+  bekleyen_teklif_var: 'Önce bekleyen teklif için müşterinin cevabını işleyin.',
+  tutar_gecersiz: 'Tutar sıfırdan büyük olmalı.',
+  durum_gecilemez: DURUM_GECILEMEZ,
+  teslim_icin_teslim_et: 'Teslim için "Teslim et" düğmesini kullanın.',
+  dogrudan_is_emri_yok: 'İş emri yalnız uygulamadan açılabilir.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';
