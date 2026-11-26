@@ -22,7 +22,8 @@ import type {
 import { canChangeStatus, STATUS_LABELS } from '../../domain/workOrder';
 import { nowISO } from '../../lib/id';
 import { RepoError, type NewItemInput, type Repo, type WorkOrderSummary } from '../types';
-import { assertAmount, type Ctx } from './context';
+import { kalemGirdisiniDogrula, tutariDogrula } from '../ortak/dogrulama';
+import type { Ctx } from './context';
 import { writePayment } from './ledgerRepo';
 import { stockTargetOf, syncItemStock } from './stockRepo';
 import { recordPurchase, updateItemPurchase } from './supplierRepo';
@@ -37,23 +38,16 @@ type NormalizedItem = ItemFields & { vatRate: number };
  * Kalem alanlarını türüne göre temizler ve doğrular:
  *  - işçilikte parça alanları olmaz
  *  - stoktan parçada alış fiyatı/parçacı olmaz, dışarıdan parçada stok kalemi olmaz
+ * Kurallar ve metinler ortak `kalemGirdisiniDogrula`'da (Supabase repo da kullanır).
  */
 function normalizeItem(i: ItemFields): NormalizedItem {
-  if (!i.description.trim()) throw new RepoError('Açıklama yazın.');
-  if (!(i.qty > 0)) throw new RepoError('Adet sıfırdan büyük olmalı.');
-  if (!Number.isInteger(i.unitPrice) || i.unitPrice < 0) throw new RepoError('Fiyat hatalı.');
+  kalemGirdisiniDogrula(i);
   const vatRate = i.vatRate ?? 20;
-  if (vatRate < 0 || vatRate > 100) throw new RepoError('KDV oranı hatalı.');
   const common = { type: i.type, description: i.description.trim(), qty: i.qty, unitPrice: i.unitPrice, vatRate };
 
   if (i.type === 'iscilik') return common;
   const source = i.source ?? 'disaridan';
-  if (source === 'stok') {
-    if (!i.stockItemId) throw new RepoError('Stoktan bir parça seçin.');
-    return { ...common, source, stockItemId: i.stockItemId };
-  }
-  if (i.purchasePrice !== undefined && (!Number.isInteger(i.purchasePrice) || i.purchasePrice < 0))
-    throw new RepoError('Alış fiyatı hatalı.');
+  if (source === 'stok') return { ...common, source, stockItemId: i.stockItemId };
   return { ...common, source, purchasePrice: i.purchasePrice, supplierId: i.supplierId || undefined };
 }
 
@@ -286,7 +280,7 @@ export function workOrderRepo(
     deliverWorkOrder: (workOrderId, payment) =>
       write(async () => {
         if (payment) {
-          assertAmount(payment.amount);
+          tutariDogrula(payment.amount);
           if (!PAYMENT_METHODS.includes(payment.method)) throw new RepoError('Ödeme yöntemi hatalı.');
         }
         await rw(() => deliver(workOrderId, payment));
@@ -303,13 +297,9 @@ export function workOrderRepo(
       write(async () =>
         rw(async () => {
           const wo = await assertEditable(input.workOrderId);
+          kalemGirdisiniDogrula(input); // ödeme şekli kuralları dahil
           const fields = normalizeItem(input);
           const at = nowISO();
-          if (fields.source === 'disaridan' && input.purchasePayment) {
-            if (fields.purchasePrice === undefined) throw new RepoError('Alış fiyatını yazın.');
-            if (input.purchasePayment.mode === 'borc' && !fields.supplierId)
-              throw new RepoError('Borçlanmak için parçacı seçin.');
-          }
           if (fields.supplierId) await mustGet(db.suppliers.get(fields.supplierId), 'Parçacı');
 
           const item: WorkOrderItem = clean({ ...base(wo.shopId, at), workOrderId: wo.id, ...fields, approved: true });

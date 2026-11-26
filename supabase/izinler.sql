@@ -8,6 +8,7 @@ revoke execute on function davet_kullan(text, text, uuid) from authenticated;
 revoke execute on function kayit_birlestir_ek(uuid, uuid) from authenticated;
 -- Girişsiz takip sayfası
 grant execute on function takip_goruntule(text) to anon;
+grant execute on function takip_teklif_karari(text, uuid, text, text) to anon;
 revoke execute on function randevu_uye_kilitle(uuid) from authenticated;
 revoke execute on function sonraki_is_emri_no(uuid) from authenticated;
 revoke execute on function abonelik_yazma_denetimi() from authenticated;
@@ -25,3 +26,10 @@ revoke execute on function j_kalem(is_emri_kalemleri) from authenticated;
 revoke execute on function dogrudan_is_emri_yok() from authenticated;
 revoke execute on function is_emri_kilitle(uuid) from authenticated;
 revoke execute on function j_stok_hareketi(stok_hareketleri) from authenticated;
+-- Kalem ve teklif iç yardımcıları (Task 4): yalnız kalem_ekle / kalem_guncelle / kalem_sil / teklif fonksiyonlarının içinden
+revoke execute on function kalem_normalize(jsonb) from authenticated;
+revoke execute on function kalem_stok_esitle(uuid, uuid, uuid, uuid, numeric) from authenticated;
+revoke execute on function kalem_teklifte_mi(uuid, uuid) from authenticated;
+revoke execute on function kalem_stogunu_esitle(is_emri_kalemleri) from authenticated;
+revoke execute on function teklif_onay_metni(uuid) from authenticated;
+revoke execute on function teklif_karari_uygula(uuid, text, text, text) from authenticated;

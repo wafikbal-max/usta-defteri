@@ -22,7 +22,8 @@ export function pgliteRpc(o: Ortam, kullaniciId: string): RpcIstemcisi {
       const liste = anahtarlar.map((a, i) => `"${a}" => $${i + 1}`).join(', ');
       const degerler = anahtarlar.map((a) => {
         const d = argumanlar[a];
-        return d !== null && typeof d === 'object' ? JSON.stringify(d) : d;
+        // Dizi Postgres dizisi olarak (uuid[]), nesne JSON olarak gider (supabase-js / PostgREST gibi)
+        return d !== null && typeof d === 'object' && !Array.isArray(d) ? JSON.stringify(d) : d;
       });
       const s = await o.olarak(kullaniciId, `select "${fonksiyon}"(${liste}) as sonuc`, degerler);
       if (s.hata !== undefined) throw sqlHatasiniCevir(s.hata);

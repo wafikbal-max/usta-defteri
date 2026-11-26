@@ -2,10 +2,15 @@
  * Teklif ve onay sözleşmesi.
  * Dexie ve Supabase repo'ları aynı sözleşmeyi koşar: `yeni` her çağrıda boş bir dükkânlık repo verir.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it as vit } from 'vitest';
 import type { Repo } from '../../src/data/types';
 
-export function kalemTeklifSozlesmesi(yeni: () => Promise<Repo>): void {
+/**
+ * `atla`: bu repo için henüz çalışamayan testlerin adları (bağımlı olduğu metot başka görevde yazılıyor
+ * ya da test bu repo'da anlamlı değil). Dexie hepsini koşar; sebebi çağıran yerde yazılıdır.
+ */
+export function kalemTeklifSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: { atla?: string[] } = {}): void {
+  const it = (ad: string, govde: () => Promise<void> | void) => (atla.includes(ad) ? vit.skip(ad, govde) : vit(ad, govde));
   let repo: Repo;
   beforeEach(async () => {
     repo = await yeni();

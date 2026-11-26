@@ -5,10 +5,15 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createSupabaseRepo } from '../src/data/supabase/supabaseRepo';
 import { RepoError } from '../src/data/types';
+import type { Repo } from '../src/data/types';
 import { approvedTotals } from '../src/domain/money';
+import { consentFor } from '../src/domain/tracking';
+import type { StockItem } from '../src/domain/types';
 import { ortamKur, pgliteRpc, yeniDukkanRepo, type Ortam } from './destek/pgliteRepo';
 import { aracMusteriSozlesmesi } from './sozlesme/aracMusteri';
 import { isEmriSozlesmesi } from './sozlesme/isEmri';
+import { kalemTeklifSozlesmesi } from './sozlesme/kalemTeklif';
+import { takipSozlesmesi } from './sozlesme/takip';
 
 let ortam: Ortam;
 beforeAll(async () => {
@@ -32,7 +37,7 @@ describe('test ortamı', () => {
 
 describe('Supabase repo: araç ve müşteri', () => {
   aracMusteriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
-    // addItem Task 4'te, getCustomerBalance Task 5'te yazılır; o zaman bu satır silinir
+    // getCustomerBalance Task 5'te yazılır; o zaman bu satır silinir
     atla: ['eski sahibin borcu yeni sahibe geçmez, yeni iş yeni sahibe yazılır'],
   });
 });
@@ -40,15 +45,13 @@ describe('Supabase repo: araç ve müşteri', () => {
 describe('Supabase repo: iş emri', () => {
   isEmriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
     atla: [
-      // addItem: Task 4
-      'kalem ekleyince toplam, KDV ve genel toplam hesaplanır',
-      // addItem: Task 4, getCustomerBalance: Task 5
+      // getCustomerBalance: Task 5
       'teslim edilince onaylı kalemler toplamı kadar borç oluşur',
       'teslimden sonra iş emri kilitlenir, ikinci borç oluşmaz',
       'teslimde ödeme borçtan büyük olabilir (eski borç da ödenir)',
-      // addItem: Task 4, addPayment/getCustomerBalance: Task 5
+      // addPayment/getCustomerBalance: Task 5
       'ödeme alınca bakiye düşer',
-      // addItem: Task 4, getCashDay: Task 6 (createQuote: Task 4)
+      // getCashDay: Task 6 (bir kısmı getCustomerBalance: Task 5)
       'ödemesiz teslim: borç = onaylı toplam, kasa girişi yok',
       'ödemeli teslim: borç + ödeme + nakit kasa girişi aynı anda yazılır',
       'bekleyen teklif varken teslim reddedilir, hiçbir kayıt yazılmaz',
@@ -56,7 +59,7 @@ describe('Supabase repo: iş emri', () => {
     ],
   });
 
-  // Atlanan sözleşme testlerinin Supabase karşılığı: kalemler (Task 4 öncesi) yöneticiyle eklenir
+  // Atlanan sözleşme testlerinin Supabase karşılığı: kalemler yöneticiyle (ortam.q) doğrudan eklenir
   async function hazirla(secenek: { kasaGorur?: boolean } = {}) {
     const sahip = await yeniDukkanRepo(ortam);
     const arac = await sahip.repo.createVehicle({
@@ -176,6 +179,195 @@ describe('Supabase repo: iş emri', () => {
     await expect(yabanci.repo.getWorkOrderDetail(wo.id)).rejects.toThrow('yetkiniz yok');
     await expect(yabanci.repo.deliverWorkOrder(wo.id)).rejects.toThrow('yetkiniz yok');
     await expect(yabanci.repo.updateComplaint(wo.id, 'X')).rejects.toThrow('yetkiniz yok');
+  });
+});
+
+describe('Supabase repo: kalem ve teklif', () => {
+  kalemTeklifSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
+    // getCustomerBalance: Task 5
+    atla: ['reddedilen kalemler kayıtta kalır ama borca girmez'],
+  });
+
+  async function hazirla(secenek: { kasaGorur?: boolean } = {}) {
+    const sahip = await yeniDukkanRepo(ortam);
+    const arac = await sahip.repo.createVehicle({
+      plate: '42 KT 44',
+      brand: 'Fiat',
+      model: 'Doblo',
+      owner: { create: { name: 'Test Müşteri', phone: '0555 000 00 41', whatsappConsent: true } },
+    });
+    const wo = await sahip.repo.openWorkOrder({ vehicleId: arac.id, complaint: 'Bakım' });
+    const calisanId = randomUUID();
+    await ortam.kullaniciEkle(calisanId, `calisan-${calisanId}@test.test`);
+    await ortam.q(`insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol, kasa_gorur) values ($1, $2, 'calisan', $3)`, [
+      sahip.dukkanId,
+      calisanId,
+      secenek.kasaGorur ?? false,
+    ]);
+    const calisan = createSupabaseRepo(pgliteRpc(ortam, calisanId), sahip.dukkanId);
+    return { ...sahip, arac, wo, calisan };
+  }
+
+  it('onay metni domain consentFor ile birebir aynı (küsuratlı adet, kuruşlu tutar)', async () => {
+    const { repo, wo, arac } = await hazirla();
+    await repo.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'Tespit', qty: 1, unitPrice: 50000 });
+    const yag = await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Motor yağı', qty: 4.5, unitPrice: 33333 });
+    const conta = await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Conta', qty: 1, unitPrice: 100000, vatRate: 18 });
+    const teklif = await repo.createQuote(wo.id, [yag.id, conta.id]);
+    const once = (await repo.getWorkOrderDetail(wo.id))!;
+    const beklenen = consentFor(teklif, once.items, wo.no, arac.plate);
+    expect(beklenen).toContain('(4,5 adet)');
+    expect(beklenen).toMatch(/,\d\d ₺/); // kuruşlu satır
+
+    await repo.decideQuote(teklif.id, 'onaylandi', 'usta', { userAgent: 'UstaTel' });
+    const d = (await repo.getWorkOrderDetail(wo.id))!;
+    expect(d.approvals[0].consentText).toBe(beklenen);
+    expect(d.approvals[0]).toMatchObject({ decidedVia: 'usta', decision: 'onaylandi', userAgent: 'UstaTel' });
+  });
+
+  it('kalem doğrulama metinleri Dexie ile aynı; hatalı girdi kalem yazmaz', async () => {
+    const { repo, wo } = await hazirla();
+    const temel = { workOrderId: wo.id, type: 'parca' as const, description: 'P', qty: 1, unitPrice: 100 };
+    await expect(repo.addItem({ ...temel, description: '  ' })).rejects.toThrow('Açıklama yazın.');
+    await expect(repo.addItem({ ...temel, qty: 0 })).rejects.toThrow('Adet sıfırdan büyük olmalı.');
+    await expect(repo.addItem({ ...temel, unitPrice: 1.5 })).rejects.toThrow('Fiyat hatalı.');
+    await expect(repo.addItem({ ...temel, vatRate: 101 })).rejects.toThrow('KDV oranı hatalı.');
+    await expect(repo.addItem({ ...temel, source: 'stok' })).rejects.toThrow('Stoktan bir parça seçin.');
+    await expect(repo.addItem({ ...temel, purchasePayment: { mode: 'kasa', method: 'nakit' } })).rejects.toThrow('Alış fiyatını yazın.');
+    await expect(repo.addItem({ ...temel, purchasePrice: 50, purchasePayment: { mode: 'borc' } })).rejects.toThrow(
+      'Borçlanmak için parçacı seçin.',
+    );
+    await expect(repo.createQuote(wo.id, [])).rejects.toThrow('Teklif için en az bir kalem seçin.');
+    expect((await repo.getWorkOrderDetail(wo.id))!.items).toHaveLength(0);
+  });
+
+  it('dışarıdan + kasa: maliyet ve kasa çıkışı; düzenleyince tutar güncellenir, alan boşalınca alış fiyatı silinir', async () => {
+    const { repo, wo } = await hazirla();
+    const k = await repo.addItem({
+      workOrderId: wo.id,
+      type: 'parca',
+      source: 'disaridan',
+      description: 'Balata',
+      qty: 2,
+      unitPrice: 90000,
+      purchasePrice: 60000,
+      purchasePayment: { mode: 'kasa', method: 'kart' },
+    });
+    expect(k).toMatchObject({ source: 'disaridan', purchasePrice: 60000, approved: true, vatRate: 20 });
+    const kasa = async () => await ortam.q(`select tutar::int as tutar, yontem from kasa_hareketleri where kalem_id = $1`, [k.id]);
+    expect(await kasa()).toEqual([{ tutar: 120000, yontem: 'kart' }]);
+    // Ekran düzenlemede bütün alanları gönderir (Dexie'de { ...item, ...patch }: undefined alan silinir)
+    const tam = { type: 'parca' as const, description: 'Balata', unitPrice: 90000, vatRate: 20, source: 'disaridan' as const };
+    await repo.updateItem(k.id, { ...tam, qty: 3, stockItemId: undefined, purchasePrice: 60000, supplierId: undefined });
+    expect(await kasa()).toEqual([{ tutar: 180000, yontem: 'kart' }]);
+    await repo.updateItem(k.id, { ...tam, qty: 3, purchasePrice: undefined });
+    expect((await repo.getWorkOrderDetail(wo.id))!.items[0].purchasePrice).toBeUndefined();
+    expect(await ortam.q(`select 1 from kalem_maliyetleri where kalem_id = $1`, [k.id])).toHaveLength(0);
+  });
+
+  it('kasa yetkisiz çalışan alış fiyatlı kalem ekleyemez; işçilik ekler, düzenler, siler', async () => {
+    const { wo, calisan } = await hazirla({ kasaGorur: false });
+    await expect(
+      calisan.addItem({
+        workOrderId: wo.id,
+        type: 'parca',
+        description: 'P',
+        qty: 1,
+        unitPrice: 100,
+        purchasePrice: 50,
+        purchasePayment: { mode: 'kasa', method: 'nakit' },
+      }),
+    ).rejects.toThrow('Kasa yetkiniz yok.');
+    const k = await calisan.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'İşçilik', qty: 1, unitPrice: 30000 });
+    await calisan.updateItem(k.id, { unitPrice: 40000 });
+    expect((await calisan.getWorkOrderDetail(wo.id))!.totals.net).toBe(40000);
+    await calisan.deleteItem(k.id);
+    expect((await calisan.getWorkOrderDetail(wo.id))!.items).toHaveLength(0);
+  });
+
+  it('bekleyen teklifteki kalem silinemez; kararlı teklif yeniden karara bağlanamaz; yazmalar haber verir', async () => {
+    const { repo, wo } = await hazirla();
+    let bildirim = 0;
+    repo.subscribe(() => bildirim++);
+    const k = await repo.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'İş', qty: 1, unitPrice: 100 });
+    const q = await repo.createQuote(wo.id, [k.id]);
+    expect(q).toMatchObject({ status: 'bekliyor', itemIds: [k.id], decidedAt: null, decidedVia: null });
+    await expect(repo.deleteItem(k.id)).rejects.toThrow('Bu kalem onay bekleyen teklifte. Önce teklifi sonuçlandırın.');
+    await repo.decideQuote(q.id, 'reddedildi', 'usta');
+    await expect(repo.decideQuote(q.id, 'onaylandi', 'usta')).rejects.toThrow('Bu teklif zaten sonuçlanmış.');
+    expect(bildirim).toBe(3);
+  });
+
+  it('servis fişi: yalnız onaylı kalemler, iç bilgi yok; başka dükkânın fişi açılmaz', async () => {
+    const { repo, wo } = await hazirla();
+    await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Filtre', qty: 1, unitPrice: 10000, purchasePrice: 5000 });
+    const ek = await repo.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'Ek', qty: 1, unitPrice: 20000 });
+    await repo.createQuote(wo.id, [ek.id]);
+    const fis = (await repo.getReceipt(wo.id))!;
+    expect(fis.lines.map((l) => l.description)).toEqual(['Filtre']);
+    expect(fis.totals).toMatchObject({ net: 10000, gross: 12000, paid: 0, remaining: 12000 });
+    expect(JSON.stringify(fis)).not.toMatch(/purchase|5000\b/);
+    expect(await repo.getReceipt(randomUUID())).toBeNull();
+    const yabanci = await yeniDukkanRepo(ortam);
+    await expect(yabanci.repo.getReceipt(wo.id)).rejects.toThrow('yetkiniz yok');
+  });
+});
+
+describe('Supabase repo: takip bağlantısı', () => {
+  /**
+   * saveStockItem Task 6'da yazılır. O zamana kadar sözleşmedeki stok kartını test yönetici olarak (ortam.q) ekler;
+   * kalem, teklif ve takip yolları gerçek RPC'lerden geçer. Task 6'da bu sarmalayıcı silinir.
+   */
+  async function takipRepo(): Promise<Repo> {
+    const { repo, dukkanId } = await yeniDukkanRepo(ortam);
+    const saveStockItem: Repo['saveStockItem'] = async (input) => {
+      const [k] = (await ortam.q(
+        `insert into stok_kartlari (dukkan_id, ad, marka, birim, satis_fiyati, min_miktar) values ($1, $2, $3, $4, $5, $6) returning id`,
+        [dukkanId, input.name, input.brand, input.unit, input.salePrice, input.minQty],
+      )) as { id: string }[];
+      await ortam.q(`insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values ($1, $2, $3)`, [
+        k.id,
+        dukkanId,
+        input.purchasePrice,
+      ]);
+      const at = new Date().toISOString();
+      const kart: StockItem = { ...input, id: k.id, shopId: dukkanId, active: true, createdAt: at, updatedAt: at };
+      return kart;
+    };
+    return { ...repo, saveStockItem };
+  }
+
+  takipSozlesmesi(takipRepo, {
+    // Sözleşme sahte saat (vi.useFakeTimers) kullanır; Supabase'de süre sunucu saatiyle (now()) denetlenir.
+    // Süre dolumu supabase/test/uygulama.test.mjs'de son_kullanma geçmişe çekilerek sınanır.
+    atla: ['teslimden 30 gün sonra süresi dolar; teslim edilmemişse dolmaz'],
+  });
+
+  it('görünümde müşteri telefonu ve maliyet yok', async () => {
+    const repo = await takipRepo();
+    const arac = await repo.createVehicle({
+      plate: '42 TK 55',
+      brand: 'Renault',
+      model: 'Clio',
+      owner: { create: { name: 'Takip Müşteri', phone: '0555 000 00 51', whatsappConsent: true } },
+    });
+    const wo = await repo.openWorkOrder({ vehicleId: arac.id, complaint: 'Ses' });
+    await repo.addItem({
+      workOrderId: wo.id,
+      type: 'parca',
+      description: 'Disk',
+      qty: 1,
+      unitPrice: 80000,
+      purchasePrice: 51234,
+      purchasePayment: { mode: 'kasa', method: 'nakit' },
+    });
+    const token = await repo.getOrCreateTrackingLink(wo.id);
+    const view = (await repo.getPublicWorkOrderView(token))!;
+    expect(view.receipt.customer).toEqual({ name: 'Takip Müşteri', phone: '' });
+    expect(view.totals.gross).toBe(96000);
+    const metin = JSON.stringify(view);
+    expect(metin).not.toContain('905550000051');
+    expect(metin).not.toContain('51234');
   });
 });
 

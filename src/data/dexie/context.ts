@@ -97,9 +97,5 @@ export function createContext(dbName: string) {
 
 export type Ctx = ReturnType<typeof createContext>;
 
-/** Tutar doğrulaması: kuruş, tam sayı, sıfırdan büyük (allowZero ile sıfır da olur) */
-export function assertAmount(amount: number, what = 'Tutar', allowZero = false) {
-  if (!Number.isInteger(amount) || amount < 0 || (!allowZero && amount === 0)) {
-    throw new RepoError(`${what} ${allowZero ? 'hatalı' : 'sıfırdan büyük olmalı'}.`);
-  }
-}
+/** Tutar doğrulaması (ortak `tutariDogrula`; Dexie dosyaları eski adıyla kullanır) */
+export { tutariDogrula as assertAmount } from '../ortak/dogrulama';

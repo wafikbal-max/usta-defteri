@@ -31,6 +31,25 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   durum_gecilemez: DURUM_GECILEMEZ,
   teslim_icin_teslim_et: 'Teslim için "Teslim et" düğmesini kullanın.',
   dogrudan_is_emri_yok: 'İş emri yalnız uygulamadan açılabilir.',
+  // Kalem ve teklif (Dexie workOrderRepo.ts / ortak/dogrulama.ts / domain/tracking.ts ile aynı metinler)
+  aciklama_gerekli: 'Açıklama yazın.',
+  adet_gecersiz: 'Adet sıfırdan büyük olmalı.',
+  fiyat_gecersiz: 'Fiyat hatalı.',
+  kdv_gecersiz: 'KDV oranı hatalı.',
+  stok_secilmeli: 'Stoktan bir parça seçin.',
+  alis_fiyati_gecersiz: 'Alış fiyatı hatalı.',
+  alis_fiyati_gerekli: 'Alış fiyatını yazın.',
+  parcaci_gerekli: 'Borçlanmak için parçacı seçin.',
+  parcaci_bulunamadi: 'Parçacı bulunamadı.',
+  stok_karti_bulunamadi: 'Stok kalemi bulunamadı.',
+  kalem_bulunamadi: 'Kalem bulunamadı.',
+  kalem_teklifte: 'Bu kalem onay bekleyen teklifte. Önce teklifi sonuçlandırın.',
+  teklif_bos: 'Teklif için en az bir kalem seçin.',
+  teklif_var: 'Bu iş emrinde zaten onay bekleyen bir teklif var.',
+  teklif_bulunamadi: 'Teklif bulunamadı.',
+  teklif_sonuclanmis: 'Bu teklif zaten sonuçlanmış.',
+  teklif_kapali: 'Bu teklif için zaten karar verilmiş.',
+  takip_gecersiz: 'Bu bağlantının süresi dolmuş ya da geçersiz.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';

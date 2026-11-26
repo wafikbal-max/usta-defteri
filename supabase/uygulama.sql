@@ -476,3 +476,385 @@ begin
     perform tahsilat_kaydet(w.musteri_id, p_tutar, p_yontem, w.id, null);
   end if;
 end $$;
+
+-- =====================================================================
+-- Kalemler, teklif ve takip bağlantısı (Task 4)
+-- Kurallar Dexie repo ile aynı: src/data/dexie/workOrderRepo.ts, stockRepo.ts, supplierRepo.ts, src/domain/stock.ts
+-- =====================================================================
+
+-- İç yardımcı: kalem alanlarını türüne göre temizler ve doğrular (src/data/ortak/dogrulama.ts kalemGirdisiniDogrula ile aynı).
+-- Dönen JSON'da bütün anahtarlar vardır; olmayanlar null.
+create or replace function kalem_normalize(p jsonb) returns jsonb
+  language plpgsql immutable set search_path = public as $$
+declare v_tur text := p->>'type'; v_aciklama text := btrim(coalesce(p->>'description', ''));
+        v_adet numeric; v_birim numeric; v_kdv numeric; v_kaynak text; v_alis numeric; v_stok text; v_parcaci text;
+begin
+  if v_tur is null or v_tur not in ('parca', 'iscilik') then raise exception 'gecersiz_bilgi'; end if;
+  if v_aciklama = '' then raise exception 'aciklama_gerekli'; end if;
+  if jsonb_typeof(p->'qty') is distinct from 'number' then raise exception 'adet_gecersiz'; end if;
+  v_adet := (p->>'qty')::numeric;
+  if v_adet <= 0 then raise exception 'adet_gecersiz'; end if;
+  if jsonb_typeof(p->'unitPrice') is distinct from 'number' then raise exception 'fiyat_gecersiz'; end if;
+  v_birim := (p->>'unitPrice')::numeric;
+  if v_birim < 0 or v_birim <> trunc(v_birim) then raise exception 'fiyat_gecersiz'; end if;
+  if coalesce(jsonb_typeof(p->'vatRate'), 'null') = 'null' then v_kdv := 20;
+  elsif jsonb_typeof(p->'vatRate') <> 'number' then raise exception 'kdv_gecersiz';
+  else v_kdv := (p->>'vatRate')::numeric; end if;
+  if v_kdv < 0 or v_kdv > 100 or v_kdv <> trunc(v_kdv) then raise exception 'kdv_gecersiz'; end if;
+
+  if v_tur = 'parca' then
+    v_kaynak := coalesce(p->>'source', 'disaridan');
+    if v_kaynak = 'stok' then
+      v_stok := nullif(p->>'stockItemId', '');
+      if v_stok is null then raise exception 'stok_secilmeli'; end if;
+    elsif v_kaynak = 'disaridan' then
+      if coalesce(jsonb_typeof(p->'purchasePrice'), 'null') <> 'null' then
+        if jsonb_typeof(p->'purchasePrice') <> 'number' then raise exception 'alis_fiyati_gecersiz'; end if;
+        v_alis := (p->>'purchasePrice')::numeric;
+        if v_alis < 0 or v_alis <> trunc(v_alis) then raise exception 'alis_fiyati_gecersiz'; end if;
+      end if;
+      v_parcaci := nullif(p->>'supplierId', '');
+    else
+      raise exception 'gecersiz_bilgi';
+    end if;
+  end if;
+  return jsonb_build_object('type', v_tur, 'description', v_aciklama, 'qty', v_adet, 'unitPrice', v_birim::bigint,
+    'vatRate', v_kdv::int, 'source', v_kaynak, 'stockItemId', v_stok, 'purchasePrice', v_alis::bigint, 'supplierId', v_parcaci);
+end $$;
+
+-- İç yardımcı: kalemin stok hareketlerini hedefe getirir (src/domain/stock.ts reconcileItemStock ile aynı).
+-- Eski hareket silinmez; farkı kapatan hareket yazılır. Çıkış maliyeti = kartın o anki alış fiyatı,
+-- iade maliyeti = kalemin o karttan yaptığı çıkışların ortalaması (kârda çıkışı tam sıfırlar).
+create or replace function kalem_stok_esitle(p_kalem uuid, p_dukkan uuid, p_is_emri uuid, p_hedef_stok uuid, p_hedef_adet numeric)
+  returns void language plpgsql security definer set search_path = public as $$
+declare r record; v_istenen numeric; v_fark numeric; v_maliyet bigint;
+begin
+  if p_hedef_stok is not null and not exists (select 1 from stok_kartlari where id = p_hedef_stok and dukkan_id = p_dukkan) then
+    raise exception 'stok_karti_bulunamadi';
+  end if;
+  for r in
+    select s.id as stok, round(coalesce(sum(-h.degisim), 0), 3) as tutulan
+      from (select stok_karti_id as id from stok_hareketleri where kalem_id = p_kalem
+            union select p_hedef_stok where p_hedef_stok is not null) s
+      left join stok_hareketleri h on h.kalem_id = p_kalem and h.stok_karti_id = s.id
+     group by s.id
+  loop
+    v_istenen := case when r.stok = p_hedef_stok then p_hedef_adet else 0 end;
+    v_fark := round(v_istenen - r.tutulan, 3); -- pozitif: daha fazla çıkış gerekiyor
+    if v_fark > 0 then
+      v_maliyet := coalesce((select alis_fiyati from stok_maliyetleri where stok_karti_id = r.stok), 0);
+      insert into stok_hareketleri (dukkan_id, stok_karti_id, degisim, neden, is_emri_id, kalem_id, birim_maliyet)
+        values (p_dukkan, r.stok, -v_fark, 'is_emri', p_is_emri, p_kalem, v_maliyet);
+    elsif v_fark < 0 then
+      select coalesce(round(sum(-degisim * birim_maliyet) / nullif(sum(-degisim), 0)), 0)::bigint into v_maliyet
+        from stok_hareketleri where kalem_id = p_kalem and stok_karti_id = r.stok and degisim < 0;
+      insert into stok_hareketleri (dukkan_id, stok_karti_id, degisim, neden, is_emri_id, kalem_id, birim_maliyet, not_metni)
+        values (p_dukkan, r.stok, -v_fark, 'iade', p_is_emri, p_kalem, v_maliyet, 'İş emrinden stoğa geri döndü');
+    end if;
+  end loop;
+end $$;
+
+-- İç yardımcı: kalem bekleyen bir teklifte mi?
+create or replace function kalem_teklifte_mi(p_kalem uuid, p_is_emri uuid) returns boolean
+  language sql stable security definer set search_path = public as $$
+  select exists (select 1 from teklifler where is_emri_id = p_is_emri and durum = 'bekliyor' and p_kalem = any (kalem_idler))
+$$;
+
+-- İç yardımcı: kalemin stokta tutması gerekeni yazar. Reddedilmiş kalem (onaysız, bekleyen teklifte değil) stok tutmaz.
+create or replace function kalem_stogunu_esitle(k is_emri_kalemleri) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if (not k.onayli and not kalem_teklifte_mi(k.id, k.is_emri_id))
+     or k.tur <> 'parca' or k.kaynak is distinct from 'stok' or k.stok_karti_id is null then
+    perform kalem_stok_esitle(k.id, k.dukkan_id, k.is_emri_id, null, 0);
+  else
+    perform kalem_stok_esitle(k.id, k.dukkan_id, k.is_emri_id, k.stok_karti_id, k.adet);
+  end if;
+end $$;
+
+-- Kalem ekle: stoktan ise stok çıkışı; dışarıdan ise maliyet + (ödeme seçildiyse) kasa çıkışı ya da parçacı borcu, tek işlemde.
+-- Maliyet yazan dallar (alış fiyatı, parçacı, ödeme) kasa yetkisi ister.
+create or replace function kalem_ekle(p_bilgi jsonb) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare w is_emirleri := is_emri_kilitle((p_bilgi->>'workOrderId')::uuid);
+        n jsonb := kalem_normalize(p_bilgi); v_odeme jsonb := p_bilgi->'purchasePayment';
+        v_alis bigint := (n->>'purchasePrice')::bigint; v_parcaci uuid := (n->>'supplierId')::uuid;
+        v_tutar bigint; v_aciklama text; k is_emri_kalemleri;
+begin
+  if jsonb_typeof(v_odeme) is distinct from 'object' or n->>'source' is distinct from 'disaridan' then v_odeme := null; end if;
+  if v_odeme is not null then
+    if v_alis is null then raise exception 'alis_fiyati_gerekli'; end if;
+    if v_odeme->>'mode' = 'borc' then
+      if v_parcaci is null then raise exception 'parcaci_gerekli'; end if;
+    elsif v_odeme->>'mode' = 'kasa' then
+      if coalesce(v_odeme->>'method', '') not in ('nakit', 'kart', 'havale') then raise exception 'gecersiz_bilgi'; end if;
+    else
+      raise exception 'gecersiz_bilgi';
+    end if;
+  end if;
+  if (v_alis is not null or v_parcaci is not null) and not kasa_gorebilir_mi(w.dukkan_id) then raise exception 'kasa_yetkisi_yok'; end if;
+  if v_parcaci is not null and not exists (select 1 from parcacilar where id = v_parcaci and dukkan_id = w.dukkan_id) then
+    raise exception 'parcaci_bulunamadi';
+  end if;
+
+  insert into is_emri_kalemleri (dukkan_id, is_emri_id, tur, aciklama, adet, birim_fiyat, kdv_orani, onayli, kaynak, stok_karti_id)
+    values (w.dukkan_id, w.id, n->>'type', n->>'description', (n->>'qty')::numeric, (n->>'unitPrice')::bigint,
+            (n->>'vatRate')::int, true, n->>'source', (n->>'stockItemId')::uuid)
+    returning * into k;
+  if v_alis is not null or v_parcaci is not null then
+    insert into kalem_maliyetleri (kalem_id, dukkan_id, alis_fiyati, parcaci_id) values (k.id, k.dukkan_id, v_alis, v_parcaci);
+  end if;
+
+  perform kalem_stogunu_esitle(k);
+
+  -- Dışarıdan alımın parası (src/data/dexie/supplierRepo.ts recordPurchase): tutar 0 ise para hareketi yok
+  if v_odeme is not null then
+    v_tutar := round(k.adet * v_alis);
+    v_aciklama := k.aciklama || ' (' || w.no || ')';
+    if v_tutar > 0 and v_odeme->>'mode' = 'borc' then
+      insert into parcaci_hareketleri (dukkan_id, parcaci_id, tur, tutar, tarih, not_metni, kalem_id)
+        values (k.dukkan_id, v_parcaci, 'borc', v_tutar, k.olusturma, v_aciklama, k.id);
+    elsif v_tutar > 0 then
+      insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, aciklama, tarih, is_emri_id, kalem_id)
+        values (k.dukkan_id, 'cikis', v_tutar, v_odeme->>'method', 'parca_alis', v_aciklama, k.olusturma, w.id, k.id);
+    end if;
+  end if;
+  update is_emirleri set guncelleme = k.olusturma where id = w.id;
+  return j_kalem(k);
+end $$;
+
+-- Kalem düzelt: verilen anahtarlar (null dahil) eskisinin üzerine yazılır, kalem baştan doğrulanır.
+-- Stok farkı ters hareketle; dışarıdan alımın tutarı/parçacısı bağlı kayda yansır (ödeme şekli değişmez).
+-- Kasa yetkisi olmayan maliyet alanlarını göremez: göndermediği/boş gönderdiği maliyet korunur, değer yazarsa kasa_yetkisi_yok.
+create or replace function kalem_guncelle(p_kalem uuid, p_bilgi jsonb) returns void
+  language plpgsql security definer set search_path = public as $$
+declare k is_emri_kalemleri; w is_emirleri; m kalem_maliyetleri; n jsonb; v_yama jsonb := coalesce(p_bilgi, '{}'::jsonb);
+        v_alis bigint; v_parcaci uuid; v_tutar bigint;
+begin
+  select * into k from is_emri_kalemleri where id = p_kalem for update;
+  if k.id is null then raise exception 'kalem_bulunamadi'; end if;
+  w := is_emri_kilitle(k.is_emri_id);
+  select * into m from kalem_maliyetleri where kalem_id = k.id;
+  if not kasa_gorebilir_mi(k.dukkan_id) then
+    if coalesce(jsonb_typeof(v_yama->'purchasePrice'), 'null') <> 'null'
+       or coalesce(jsonb_typeof(v_yama->'supplierId'), 'null') <> 'null' then
+      raise exception 'kasa_yetkisi_yok';
+    end if;
+    v_yama := v_yama - 'purchasePrice' - 'supplierId';
+  end if;
+  n := kalem_normalize(
+    jsonb_build_object('type', k.tur, 'description', k.aciklama, 'qty', k.adet, 'unitPrice', k.birim_fiyat, 'vatRate', k.kdv_orani,
+                       'source', k.kaynak, 'stockItemId', k.stok_karti_id, 'purchasePrice', m.alis_fiyati, 'supplierId', m.parcaci_id)
+    || (v_yama - 'workOrderId' - 'purchasePayment'));
+  v_alis := (n->>'purchasePrice')::bigint;
+  v_parcaci := (n->>'supplierId')::uuid;
+  if v_parcaci is not null and v_parcaci is distinct from m.parcaci_id
+     and not exists (select 1 from parcacilar where id = v_parcaci and dukkan_id = k.dukkan_id) then
+    raise exception 'parcaci_bulunamadi';
+  end if;
+
+  update is_emri_kalemleri set tur = n->>'type', aciklama = n->>'description', adet = (n->>'qty')::numeric,
+         birim_fiyat = (n->>'unitPrice')::bigint, kdv_orani = (n->>'vatRate')::int, kaynak = n->>'source',
+         stok_karti_id = (n->>'stockItemId')::uuid, guncelleme = now()
+   where id = k.id returning * into k;
+  if v_alis is not null or v_parcaci is not null then
+    insert into kalem_maliyetleri (kalem_id, dukkan_id, alis_fiyati, parcaci_id) values (k.id, k.dukkan_id, v_alis, v_parcaci)
+      on conflict (kalem_id) do update set alis_fiyati = excluded.alis_fiyati, parcaci_id = excluded.parcaci_id;
+  else
+    delete from kalem_maliyetleri where kalem_id = k.id;
+  end if;
+
+  perform kalem_stogunu_esitle(k);
+
+  -- src/data/dexie/supplierRepo.ts updateItemPurchase: bağlı borç/kasa kaydı yeni tutara gelir
+  if k.kaynak = 'disaridan' and v_alis is not null then
+    v_tutar := round(k.adet * v_alis);
+    if v_tutar > 0 then -- tutar sıfıra inerse kayıt olduğu gibi kalır (tutar > 0 kısıtı)
+      update parcaci_hareketleri set tutar = v_tutar, parcaci_id = coalesce(v_parcaci, parcaci_id)
+       where kalem_id = k.id and tur = 'borc';
+      update kasa_hareketleri set tutar = v_tutar where kalem_id = k.id and kategori = 'parca_alis';
+    end if;
+  end if;
+end $$;
+
+-- Kalem sil: stoktan kullanılan parça stoğa döner; dışarıdan alımın kasa/parçacı kaydı kalır (para harcandı / borç var)
+create or replace function kalem_sil(p_kalem uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare k is_emri_kalemleri; w is_emirleri;
+begin
+  select * into k from is_emri_kalemleri where id = p_kalem for update;
+  if k.id is null then raise exception 'kalem_bulunamadi'; end if;
+  w := is_emri_kilitle(k.is_emri_id);
+  if kalem_teklifte_mi(k.id, k.is_emri_id) then raise exception 'kalem_teklifte'; end if;
+  perform kalem_stok_esitle(k.id, k.dukkan_id, k.is_emri_id, null, 0);
+  delete from is_emri_kalemleri where id = k.id;
+end $$;
+
+-- Teklif: seçilen kalemler onaysız olur (stok tutmaya devam eder), iş emri "onay bekliyor"
+create or replace function teklif_olustur(p_is_emri uuid, p_kalemler uuid[]) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare w is_emirleri := is_emri_kilitle(p_is_emri); t teklifler;
+begin
+  if coalesce(cardinality(p_kalemler), 0) = 0 then raise exception 'teklif_bos'; end if;
+  if exists (select 1 from teklifler where is_emri_id = w.id and durum = 'bekliyor') then raise exception 'teklif_var'; end if;
+  if exists (select 1 from unnest(p_kalemler) x
+              where not exists (select 1 from is_emri_kalemleri k where k.id = x and k.is_emri_id = w.id)) then
+    raise exception 'kalem_bulunamadi';
+  end if;
+  update is_emri_kalemleri set onayli = false, guncelleme = now() where id = any (p_kalemler) and is_emri_id = w.id;
+  insert into teklifler (dukkan_id, is_emri_id, kalem_idler) values (w.dukkan_id, w.id, p_kalemler) returning * into t;
+  update is_emirleri set durum = 'onay_bekliyor', hazir_tarihi = null, guncelleme = now() where id = w.id;
+  insert into is_emri_durum_gecmisi (dukkan_id, is_emri_id, durum) values (w.dukkan_id, w.id, 'onay_bekliyor');
+  return j_teklif(t);
+end $$;
+
+-- Onay metnindeki tutar: src/domain/tracking.ts buildConsentText ile aynı ("11.400 ₺", "4,05 ₺")
+create or replace function onay_tl(p_kurus bigint) returns text language sql immutable as $$
+  select regexp_replace(tl_bicim(p_kurus), ',00 ₺$', ' ₺')
+$$;
+
+-- İç yardımcı: müşteriye gösterilen ve onay kaydına yazılan metin (src/domain/tracking.ts consentFor ile birebir aynı)
+create or replace function teklif_onay_metni(p_teklif uuid) returns text
+  language sql stable security definer set search_path = public as $$
+  with kalem as (
+    select k.aciklama, k.adet, kalem_brut(k.adet, k.birim_fiyat, k.kdv_orani) as brut, x.sira
+      from teklifler t
+      cross join lateral unnest(t.kalem_idler) with ordinality as x(id, sira)
+      join is_emri_kalemleri k on k.id = x.id and k.is_emri_id = t.is_emri_id
+     where t.id = p_teklif)
+  select 'İş emri ' || w.no || ', plaka ' || a.plaka || E'\n'
+         || coalesce((select string_agg('- ' || aciklama || ' (' || replace(trim_scale(adet)::text, '.', ',') || ' adet): ' || onay_tl(brut),
+                                        E'\n' order by sira) || E'\n' from kalem), '')
+         || 'Yukarıdaki işlemleri ve ' || onay_tl((select coalesce(sum(brut), 0)::bigint from kalem)) || ' toplam tutarı onaylıyorum.'
+    from teklifler t join is_emirleri w on w.id = t.is_emri_id join araclar a on a.id = w.arac_id
+   where t.id = p_teklif
+$$;
+
+-- İç yardımcı: teklif kararını uygular (usta ve müşteri bağlantısı aynı yolu kullanır; Dexie applyQuoteDecision).
+-- Çağıran teklifi kilitlemiş ve "bekliyor" olduğunu denetlemiş olmalı.
+create or replace function teklif_karari_uygula(p_teklif uuid, p_karar text, p_yol text, p_kullanici_bilgisi text)
+  returns onay_kayitlari language plpgsql security definer set search_path = public as $$
+declare t teklifler; r onay_kayitlari; v_metin text; k is_emri_kalemleri; v_an timestamptz := now();
+begin
+  if p_karar is null or p_karar not in ('onaylandi', 'reddedildi') then raise exception 'gecersiz_bilgi'; end if;
+  select * into t from teklifler where id = p_teklif;
+  v_metin := teklif_onay_metni(t.id); -- kalemler değişmeden önceki metin
+  update teklifler set durum = p_karar, karar_tarihi = v_an, karar_yolu = p_yol where id = t.id;
+  insert into onay_kayitlari (dukkan_id, teklif_id, is_emri_id, karar_yolu, karar, karar_tarihi, kullanici_bilgisi, onay_metni)
+    values (t.dukkan_id, t.id, t.is_emri_id, p_yol, p_karar, v_an, left(coalesce(p_kullanici_bilgisi, ''), 500), v_metin)
+    returning * into r;
+  if p_karar = 'onaylandi' then
+    update is_emri_kalemleri set onayli = true, guncelleme = v_an where id = any (t.kalem_idler) and is_emri_id = t.is_emri_id;
+  else
+    -- Reddedilen kalemler kayıtta kalır; stoktan ayrılan parçalar stoğa geri döner
+    for k in select * from is_emri_kalemleri where id = any (t.kalem_idler) and is_emri_id = t.is_emri_id loop
+      perform kalem_stok_esitle(k.id, k.dukkan_id, k.is_emri_id, null, 0);
+    end loop;
+  end if;
+  update is_emirleri set durum = 'serviste', guncelleme = v_an where id = t.is_emri_id;
+  insert into is_emri_durum_gecmisi (dukkan_id, is_emri_id, durum, degisim) values (t.dukkan_id, t.is_emri_id, 'serviste', v_an);
+  return r;
+end $$;
+
+-- Usta kararı (dükkân üyesi): karar yolu her zaman "usta"
+create or replace function teklif_karari_usta(p_teklif uuid, p_karar text, p_kullanici_bilgisi text default '') returns void
+  language plpgsql security definer set search_path = public as $$
+declare t teklifler;
+begin
+  select * into t from teklifler where id = p_teklif for update;
+  if t.id is null then raise exception 'teklif_bulunamadi'; end if;
+  perform is_emri_kilitle(t.is_emri_id);
+  if t.durum <> 'bekliyor' then raise exception 'teklif_sonuclanmis'; end if;
+  perform teklif_karari_uygula(t.id, p_karar, 'usta', p_kullanici_bilgisi);
+end $$;
+
+-- Takip bağlantısını iptal eder (teslim edilmiş iş emrinde de)
+create or replace function takip_linki_iptal(p_is_emri uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v_dukkan uuid;
+begin
+  select dukkan_id into v_dukkan from is_emirleri where id = p_is_emri;
+  if v_dukkan is null then raise exception 'is_emri_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  update takip_linkleri set iptal = now() where is_emri_id = p_is_emri and iptal is null;
+end $$;
+
+-- Girişsiz (anon) müşteri kararı. Token geçerli olmalı ve teklif o iş emrinin bekleyen teklifi olmalı.
+create or replace function takip_teklif_karari(p_token text, p_teklif uuid, p_karar text, p_kullanici_bilgisi text)
+  returns jsonb language plpgsql security definer set search_path = public as $$
+declare l takip_linkleri; t teklifler;
+begin
+  select * into l from takip_linkleri
+   where token = p_token and iptal is null and (son_kullanma is null or son_kullanma > now());
+  if l.id is null then raise exception 'takip_gecersiz'; end if;
+  select * into t from teklifler where id = p_teklif for update;
+  if t.id is null or t.is_emri_id <> l.is_emri_id then raise exception 'teklif_bulunamadi'; end if;
+  if t.durum <> 'bekliyor' then raise exception 'teklif_kapali'; end if;
+  perform 1 from is_emirleri where id = t.is_emri_id for update;
+  return j_onay(teklif_karari_uygula(t.id, p_karar, 'musteri_link', p_kullanici_bilgisi));
+end $$;
+
+-- Girişsiz takip sayfası (anon). islemler.sql'deki Plan 1 sürümünün yerine geçer (canlıda yalnız uygulama.sql yeniden çalıştırılır).
+-- Eski (Türkçe) anahtarlar korunur. Yeni camelCase anahtarlar TS'de buildPublicView ile görünüme çevrilir.
+-- Maliyet, parçacı, müşteri telefonu ve iç kimlikler (dükkân, müşteri, araç) dönmez.
+create or replace function takip_goruntule(p_token text) returns jsonb
+  language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'dukkan_adi', d.ad,
+    'dukkan_telefonu', d.telefon,
+    'plaka', a.plaka,
+    'marka', a.marka,
+    'model', a.model,
+    'is_emri_no', i.no,
+    'durum', i.durum,
+    'cizelge', coalesce((select jsonb_agg(jsonb_build_object('durum', g.durum, 'zaman', g.degisim) order by g.degisim)
+                           from is_emri_durum_gecmisi g where g.is_emri_id = i.id), '[]'::jsonb),
+    'bekleyen_teklif', (select jsonb_agg(jsonb_build_object('id', k.id, 'aciklama', k.aciklama, 'adet', k.adet,
+                                                          'birim_fiyat', k.birim_fiyat, 'kdv_orani', k.kdv_orani))
+                          from teklifler t join is_emri_kalemleri k on k.id = any (t.kalem_idler) and k.is_emri_id = t.is_emri_id
+                         where t.is_emri_id = i.id and t.durum = 'bekliyor'),
+    'expiresAt', iso(l.son_kullanma),
+    'shop', jsonb_build_object('name', d.ad, 'phone', coalesce(d.telefon, ''), 'address', coalesce(d.adres, ''),
+                               'taxOffice', coalesce(d.vergi_dairesi, ''), 'taxNo', coalesce(d.vergi_no, '')),
+    'workOrder', jsonb_build_object('id', i.id, 'no', i.no, 'status', i.durum, 'complaint', i.sikayet,
+                                    'createdAt', iso(i.olusturma), 'deliveredAt', iso(i.teslim_tarihi))
+                 || jsonb_strip_nulls(jsonb_build_object('km', i.km)),
+    'vehicle', jsonb_build_object('plate', a.plaka, 'brand', coalesce(a.marka, ''), 'model', coalesce(a.model, ''))
+               || jsonb_strip_nulls(jsonb_build_object('year', a.yil, 'km', a.km)),
+    'customer', jsonb_build_object('name', m.ad),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'type', k.tur, 'description', k.aciklama, 'qty', k.adet,
+                                                           'unitPrice', k.birim_fiyat, 'vatRate', k.kdv_orani, 'approved', k.onayli,
+                                                           'createdAt', iso(k.olusturma)) order by k.olusturma, k.id)
+                         from is_emri_kalemleri k where k.is_emri_id = i.id), '[]'::jsonb),
+    'quotes', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'itemIds', to_jsonb(t.kalem_idler), 'status', t.durum,
+                                                            'sentAt', iso(t.gonderim), 'decidedAt', iso(t.karar_tarihi),
+                                                            'decidedVia', t.karar_yolu) order by t.gonderim desc)
+                          from teklifler t where t.is_emri_id = i.id), '[]'::jsonb),
+    'ledger', coalesce((select jsonb_agg(jsonb_build_object('kind', c.tur, 'amount', c.tutar) order by c.tarih, c.tur)
+                          from cari_hareketler c where c.is_emri_id = i.id), '[]'::jsonb),
+    'logs', coalesce((select jsonb_agg(jsonb_build_object('status', g.durum, 'changedAt', iso(g.degisim)) order by g.degisim)
+                        from is_emri_durum_gecmisi g where g.is_emri_id = i.id), '[]'::jsonb))
+  from takip_linkleri l
+  join is_emirleri i on i.id = l.is_emri_id and i.dukkan_id = l.dukkan_id
+  join araclar a on a.id = i.arac_id and a.dukkan_id = i.dukkan_id
+  join musteriler m on m.id = i.musteri_id
+  join dukkanlar d on d.id = i.dukkan_id
+  where l.token = p_token and l.iptal is null and (l.son_kullanma is null or l.son_kullanma > now())
+$$;
+
+-- Takip linki: iş emrinin geçerli (iptal edilmemiş) bağlantısı varsa onun token'ı, yoksa yenisi (Dexie getOrCreateTrackingLink).
+-- islemler.sql'deki Plan 1 sürümünün (her çağrıda yeni token) yerine geçer. Token sunucuda kriptografik rastgelelikle
+-- üretilir (48 karakter). Teslim edilmiş iş emrinde yeni bağlantı teslim + 30 gün geçerli.
+create or replace function takip_linki_olustur(p_is_emri uuid) returns text
+  language plpgsql security definer set search_path = public, extensions as $$
+declare w is_emirleri; v_token text;
+begin
+  select * into w from is_emirleri where id = p_is_emri for update; -- eşzamanlı iki çağrı tek bağlantı bırakır
+  if w.id is null or not dukkan_uyesi_mi(w.dukkan_id) then raise exception 'yetki_yok'; end if;
+  select token into v_token from takip_linkleri where is_emri_id = p_is_emri and iptal is null order by olusturma desc limit 1;
+  if v_token is not null then return v_token; end if;
+  v_token := translate(encode(extensions.gen_random_bytes(36), 'base64'), '+/', '-_');
+  insert into takip_linkleri (dukkan_id, token, is_emri_id, son_kullanma)
+    values (w.dukkan_id, v_token, p_is_emri, w.teslim_tarihi + interval '30 days');
+  return v_token;
+end $$;

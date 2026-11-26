@@ -2,11 +2,16 @@
  * Takip bağlantısı, müşteri görünümü, bağlantıdan karar, durum geçmişi ve fiş sözleşmesi.
  * Dexie ve Supabase repo'ları aynı sözleşmeyi koşar: `yeni` her çağrıda boş bir dükkânlık repo verir.
  */
-import { beforeEach, describe, expect, it, afterEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it as vit, afterEach, vi } from 'vitest';
 import type { Repo } from '../../src/data/types';
 import { buildTimeline, generateToken } from '../../src/domain/tracking';
 
-export function takipSozlesmesi(yeni: () => Promise<Repo>): void {
+/**
+ * `atla`: bu repo için henüz çalışamayan testlerin adları (bağımlı olduğu metot başka görevde yazılıyor
+ * ya da test bu repo'da anlamlı değil). Dexie hepsini koşar; sebebi çağıran yerde yazılıdır.
+ */
+export function takipSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: { atla?: string[] } = {}): void {
+  const it = (ad: string, govde: () => Promise<void> | void) => (atla.includes(ad) ? vit.skip(ad, govde) : vit(ad, govde));
   let repo: Repo;
   beforeEach(async () => {
     repo = await yeni();
