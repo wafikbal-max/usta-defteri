@@ -8,6 +8,12 @@ describe('sqlHatasiniCevir', () => {
     ['abonelik_pasif', 'Aboneliğiniz pasif. Kayıtları görebilirsiniz ama değiştiremezsiniz.'],
     ['is_emri_kilitli', 'Teslim edilmiş iş emri değiştirilemez.'],
     ['kasa_yetkisi_yok', 'Kasa yetkiniz yok.'],
+    ['plaka_kayitli', 'Bu plaka zaten kayıtlı.'],
+    ['telefon_kayitli', 'Bu telefon numarası başka bir müşteride kayıtlı.'],
+    ['arac_bulunamadi', 'Araç bulunamadı.'],
+    ['musteri_bulunamadi', 'Müşteri bulunamadı.'],
+    ['ayni_sahip', 'Araç zaten bu müşteride.'],
+    ['gecersiz_bilgi', 'Bilgiler eksik ya da hatalı.'],
   ])('%s anahtarını Türkçe metne çevirir', (anahtar, metin) => {
     const e = sqlHatasiniCevir(`ERROR: ${anahtar}`);
     expect(e).toBeInstanceOf(RepoError);

@@ -5,6 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import { kur, type TestOrtami } from '../../supabase/test/ortam.mjs';
 import { sqlHatasiniCevir, type RpcIstemcisi } from '../../src/data/supabase/rpc';
+import { createSupabaseRepo } from '../../src/data/supabase/supabaseRepo';
+import type { Repo } from '../../src/data/types';
 
 export type Ortam = TestOrtami;
 
@@ -32,11 +34,11 @@ export function pgliteRpc(o: Ortam, kullaniciId: string): RpcIstemcisi {
 let sayac = 0;
 const kodUret = (n: number) => `T${String(n).padStart(5, '0')}`; // 6 karakter, [A-Z0-9]
 
-/** Her çağrıda yeni auth kullanıcısı + dükkân + üyelik. Repo, sonraki görevde `createSupabaseRepo` ile eklenir. */
+/** Her çağrıda yeni auth kullanıcısı + dükkân + üyelik + o kullanıcı adına çalışan repo. */
 export async function yeniDukkanRepo(
   o: Ortam,
   secenek: { kasaGorur?: boolean; rol?: 'sahip' | 'calisan' } = {},
-): Promise<{ rpc: RpcIstemcisi; dukkanId: string; kullaniciId: string }> {
+): Promise<{ rpc: RpcIstemcisi; repo: Repo; dukkanId: string; kullaniciId: string }> {
   const kullaniciId = randomUUID();
   const dukkanId = randomUUID();
   const n = ++sayac;
@@ -48,5 +50,6 @@ export async function yeniDukkanRepo(
     secenek.rol ?? 'sahip',
     secenek.kasaGorur ?? true,
   ]);
-  return { rpc: pgliteRpc(o, kullaniciId), dukkanId, kullaniciId };
+  const rpc = pgliteRpc(o, kullaniciId);
+  return { rpc, repo: createSupabaseRepo(rpc, dukkanId), dukkanId, kullaniciId };
 }

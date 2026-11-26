@@ -18,3 +18,7 @@ revoke execute on function teslim_kilidi() from authenticated;
 revoke execute on function is_emri_teslim_kilidi() from authenticated;
 revoke execute on function musteri_korunan_alanlar() from authenticated;
 revoke execute on function dukkan_korunan_alanlar() from authenticated;
+-- Uygulama SQL yardımcıları: yalnız diğer güvenli fonksiyonların içinden çağrılır
+revoke execute on function musteri_coz(uuid, jsonb) from authenticated;
+revoke execute on function musteri_bakiyesi(uuid) from authenticated;
+revoke execute on function j_kalem(is_emri_kalemleri) from authenticated;

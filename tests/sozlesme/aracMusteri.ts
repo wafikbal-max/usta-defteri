@@ -5,34 +5,43 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Repo } from '../../src/data/types';
 
-export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>): void {
+/**
+ * `atla`: bu repo için henüz çalışamayan testlerin adları (bağımlı olduğu metot başka görevde yazılıyor).
+ * Dexie hepsini koşar; atlama yalnız geçici ve sebebi çağıran yerde yazılıdır.
+ */
+export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: { atla?: string[] } = {}): void {
+  const test = (ad: string, govde: () => Promise<void>) => (atla.includes(ad) ? it.skip(ad, govde) : it(ad, govde));
   let repo: Repo;
   beforeEach(async () => {
     repo = await yeni();
   });
 
-  async function newVehicleWithOrder() {
-    const vehicle = await repo.createVehicle({
+  function newVehicle() {
+    return repo.createVehicle({
       plate: '34 abc 123',
       brand: 'Fiat',
       model: 'Egea',
       owner: { create: { name: 'Ali Veli', phone: '0532 000 00 01', whatsappConsent: true } },
     });
+  }
+
+  async function newVehicleWithOrder() {
+    const vehicle = await newVehicle();
     const wo = await repo.openWorkOrder({ vehicleId: vehicle.id, complaint: 'Fren sesi' });
     return { vehicle, wo };
   }
 
   describe('araç ve müşteri', () => {
-    it('plakayı ve telefonu normalize ederek kaydeder', async () => {
-      const { vehicle } = await newVehicleWithOrder();
+    test('plakayı ve telefonu normalize ederek kaydeder', async () => {
+      const vehicle = await newVehicle();
       expect(vehicle.plate).toBe('34ABC123');
       const customers = await repo.listCustomers();
       expect(customers[0].phone).toBe('905320000001');
       expect(await repo.findVehicleByPlate('34abc 123')).not.toBeNull();
     });
   
-    it('aynı plaka iki kez eklenemez', async () => {
-      await newVehicleWithOrder();
+    test('aynı plaka iki kez eklenemez', async () => {
+      await newVehicle();
       await expect(
         repo.createVehicle({
           plate: '34ABC123',
@@ -43,7 +52,7 @@ export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>): void {
       ).rejects.toThrow('zaten kayıtlı');
     });
   
-    it('hatalı plaka ve telefonu reddeder', async () => {
+    test('hatalı plaka ve telefonu reddeder', async () => {
       await expect(
         repo.createVehicle({ plate: 'abc', brand: 'X', model: 'Y', owner: { create: { name: 'B', phone: '05320000002', whatsappConsent: false } } }),
       ).rejects.toThrow('Plaka');
@@ -52,8 +61,8 @@ export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>): void {
       ).rejects.toThrow('Telefon');
     });
   
-    it('plakaya ve müşteri adına göre arar', async () => {
-      await newVehicleWithOrder();
+    test('plakaya ve müşteri adına göre arar', async () => {
+      await newVehicle();
       expect(await repo.listVehicles('34 ab')).toHaveLength(1);
       expect(await repo.listVehicles('ali')).toHaveLength(1);
       expect(await repo.listVehicles('VELİ')).toHaveLength(1);
@@ -62,7 +71,7 @@ export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>): void {
   });
 
   describe('sahip değişimi', () => {
-    it('eski sahibin borcu yeni sahibe geçmez, yeni iş yeni sahibe yazılır', async () => {
+    test('eski sahibin borcu yeni sahibe geçmez, yeni iş yeni sahibe yazılır', async () => {
       const { vehicle, wo } = await newVehicleWithOrder();
       await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'P', qty: 1, unitPrice: 100000 });
       await repo.setWorkOrderStatus(wo.id, 'teslim');
