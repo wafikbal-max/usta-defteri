@@ -1,6 +1,7 @@
 /** Oturum durumu: kim giriş yaptı, usta mı müşteri mi, hangi dükkân. Supabase yoksa demo. */
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { repoyuAyarla } from '../data/repo';
+import { RepoError } from '../data/types';
 import { createSupabaseRepo } from '../data/supabase/supabaseRepo';
 import { supabaseCanlilik } from '../data/supabase/canlilik';
 import { supabaseRpc } from '../data/supabase/rpc';
@@ -17,7 +18,7 @@ export type MusteriKaydi = {
 export type OturumDurumu =
   | { tur: 'yukleniyor' }
   | { tur: 'demo' }
-  | { tur: 'girissiz'; uyari?: string }
+  | { tur: 'girissiz'; uyari?: string; oturumVar?: boolean }
   | { tur: 'dukkan_sec'; uyelikler: Uyelik[] }
   | { tur: 'usta'; uyelik: Uyelik }
   | { tur: 'musteri'; kayitlar: MusteriKaydi[] };
@@ -42,8 +43,62 @@ export function oturumDurumunuBelirle(
 /** Supabase giriş hatası → Türkçe metin */
 export function girisHatasiniCevir(mesaj: string): string {
   if (/Invalid login credentials/i.test(mesaj)) return 'E-posta ya da şifre yanlış.';
-  if (/Failed to fetch|NetworkError|Load failed|fetch/i.test(mesaj)) return 'Bağlantı yok.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(mesaj)) return 'Bağlantı yok.';
   return 'Giriş yapılamadı. Tekrar deneyin.';
+}
+
+export interface OturumRpc {
+  cagir<T>(fonksiyon: string): Promise<T>;
+}
+
+const BEKLENMEYEN = 'Beklenmeyen bir hata oluştu.';
+
+/**
+ * Oturum açık bir kullanıcı için üyelik ve müşteri kayıtlarını yükler.
+ * Hata olursa (ağ vb.) `girissiz` döner ve `oturumVar` true'dur: ekran "Tekrar dene" / "Çıkış yap" gösterir.
+ * Ham hata metni asla gösterilmez; yalnız RepoError (Türkçe) iletilir.
+ */
+export async function oturumuYukle(
+  rpc: OturumRpc,
+  seciliDukkan: string | null,
+): Promise<{ durum: OturumDurumu; uyelikler: Uyelik[]; kayitlar: MusteriKaydi[] }> {
+  try {
+    const [uyelikler, kayitlar] = await Promise.all([
+      rpc.cagir<Uyelik[]>('uyeliklerim'),
+      rpc.cagir<MusteriKaydi[]>('musteri_kayitlarim'),
+    ]);
+    let durum = oturumDurumunuBelirle(uyelikler, kayitlar, seciliDukkan);
+    if (durum.tur === 'girissiz') durum = { ...durum, oturumVar: true };
+    return { durum, uyelikler, kayitlar };
+  } catch (e) {
+    const uyari = e instanceof RepoError ? e.message : BEKLENMEYEN;
+    return { durum: { tur: 'girissiz', uyari, oturumVar: true }, uyelikler: [], kayitlar: [] };
+  }
+}
+
+/** Hangi kullanıcının yüklendiğini izler; başarısız yükleme kullanıcıyı "yüklenmiş" saymaz (aynı hesapla yeniden girilebilir). */
+export function oturumDenetleyicisi(rpc: OturumRpc, seciliOku: () => string | null) {
+  let kullanici: string | null = null;
+  return {
+    /** Başka bir yükleme araya girdiyse `null` */
+    async yukle(kullaniciId: string) {
+      kullanici = kullaniciId;
+      const sonuc = await oturumuYukle(rpc, seciliOku());
+      if (kullanici !== kullaniciId) return null;
+      if (sonuc.durum.tur === 'girissiz') kullanici = null;
+      return sonuc;
+    },
+    olay(olay: string, kullaniciId: string | null): 'yukle' | 'cikis' | 'yoksay' {
+      if (olay === 'SIGNED_OUT' || !kullaniciId) {
+        kullanici = null;
+        return 'cikis';
+      }
+      return olay === 'SIGNED_IN' && kullaniciId !== kullanici ? 'yukle' : 'yoksay';
+    },
+    sifirla() {
+      kullanici = null;
+    },
+  };
 }
 
 function seciliDukkanOku(): string | null {
@@ -62,9 +117,9 @@ function seciliDukkanYaz(id: string | null) {
   }
 }
 
-export type OturumBaglami = OturumDurumu & { cikis(): Promise<void>; dukkanSec(id: string): void };
+export type OturumBaglami = OturumDurumu & { cikis(): Promise<void>; dukkanSec(id: string): void; yeniden(): Promise<void> };
 
-const demoBaglam: OturumBaglami = { tur: 'demo', cikis: async () => {}, dukkanSec: () => {} };
+const demoBaglam: OturumBaglami = { tur: 'demo', cikis: async () => {}, dukkanSec: () => {}, yeniden: async () => {} };
 const Baglam = createContext<OturumBaglami>(demoBaglam);
 
 export function useOturum(): OturumBaglami {
@@ -80,33 +135,28 @@ function ustaRepoyuKur(uyelik: Uyelik) {
 export function OturumSaglayici({ children }: { children: ReactNode }) {
   const [durum, setDurum] = useState<OturumDurumu>(supabase ? { tur: 'yukleniyor' } : { tur: 'demo' });
   const veri = useRef<{ uyelikler: Uyelik[]; kayitlar: MusteriKaydi[] }>({ uyelikler: [], kayitlar: [] });
-  const kullanici = useRef<string | null>(null);
-
   const uygula = useCallback((yeni: OturumDurumu) => {
     if (yeni.tur === 'usta') ustaRepoyuKur(yeni.uyelik);
     setDurum(yeni);
   }, []);
 
+  const yukleRef = useRef<(id: string) => Promise<void>>(async () => {});
+
   useEffect(() => {
     if (!supabase) return;
     const istemci = supabase;
     let iptal = false;
+    const d = oturumDenetleyicisi(supabaseRpc(istemci), seciliDukkanOku);
 
     const yukle = async (kullaniciId: string) => {
-      kullanici.current = kullaniciId;
-      try {
-        const rpc = supabaseRpc(istemci);
-        const [uyelikler, kayitlar] = await Promise.all([
-          rpc.cagir<Uyelik[]>('uyeliklerim'),
-          rpc.cagir<MusteriKaydi[]>('musteri_kayitlarim'),
-        ]);
-        if (iptal || kullanici.current !== kullaniciId) return;
-        veri.current = { uyelikler, kayitlar };
-        uygula(oturumDurumunuBelirle(uyelikler, kayitlar, seciliDukkanOku()));
-      } catch (e) {
-        if (iptal || kullanici.current !== kullaniciId) return;
-        uygula({ tur: 'girissiz', uyari: e instanceof Error ? e.message : 'Bağlantı yok.' });
-      }
+      const sonuc = await d.yukle(kullaniciId);
+      if (iptal || !sonuc) return;
+      veri.current = { uyelikler: sonuc.uyelikler, kayitlar: sonuc.kayitlar };
+      uygula(sonuc.durum);
+    };
+    yukleRef.current = async (id) => {
+      setDurum({ tur: 'yukleniyor' });
+      await yukle(id);
     };
 
     void istemci.auth.getSession().then(({ data }) => {
@@ -119,14 +169,13 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       // Geri çağrı içinde supabase çağırmak kilitlenir: bir sonraki turda çalıştır
       setTimeout(() => {
         if (iptal) return;
-        if (olay === 'SIGNED_OUT' || !oturum) {
-          kullanici.current = null;
+        const karar = d.olay(olay, oturum?.user.id ?? null);
+        if (karar === 'cikis') {
           veri.current = { uyelikler: [], kayitlar: [] };
           seciliDukkanYaz(null);
           uygula({ tur: 'girissiz' });
-        } else if (olay === 'SIGNED_IN' && oturum.user.id !== kullanici.current) {
-          setDurum({ tur: 'yukleniyor' });
-          void yukle(oturum.user.id);
+        } else if (karar === 'yukle' && oturum) {
+          void yukleRef.current(oturum.user.id);
         }
       }, 0);
     });
@@ -135,6 +184,13 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       iptal = true;
       abonelik.subscription.unsubscribe();
     };
+  }, [uygula]);
+
+  const yeniden = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase.auth.getSession();
+    if (data.session) await yukleRef.current(data.session.user.id);
+    else uygula({ tur: 'girissiz' });
   }, [uygula]);
 
   const cikis = useCallback(async () => {
@@ -150,5 +206,5 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     [uygula],
   );
 
-  return createElement(Baglam.Provider, { value: { ...durum, cikis, dukkanSec } }, children);
+  return createElement(Baglam.Provider, { value: { ...durum, cikis, dukkanSec, yeniden } }, children);
 }

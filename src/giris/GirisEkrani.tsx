@@ -3,13 +3,30 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { Field, TextInput } from '../ui/Fields';
 import { supabase } from './istemci';
-import { girisHatasiniCevir } from './oturum';
+import { girisHatasiniCevir, useOturum } from './oturum';
 import s from './giris.module.css';
 
 /** Giriş: Capacitor'da önce "Müşteriyim / Ustayım"; web'de doğrudan usta girişi. */
-export function GirisEkrani({ uyari }: { uyari?: string }) {
+export function GirisEkrani({ uyari, oturumVar }: { uyari?: string; oturumVar?: boolean }) {
+  const { yeniden, cikis } = useOturum();
   const uygulamaMi = Capacitor.isNativePlatform();
   const [secim, setSecim] = useState<'usta' | 'musteri' | null>(uygulamaMi ? null : 'usta');
+
+  // Oturum açık ama yüklenemedi ya da hesap dükkâna bağlı değil: tekrar dene ya da çıkış yap
+  if (oturumVar) {
+    return (
+      <div className={s.sayfa}>
+        <h1 className={s.baslik}>Usta Defteri</h1>
+        {uyari && <div className={s.uyari}>{uyari}</div>}
+        <Button variant="primary" block onClick={() => void yeniden()}>
+          Tekrar dene
+        </Button>
+        <Button block onClick={() => void cikis()}>
+          Çıkış yap
+        </Button>
+      </div>
+    );
+  }
 
   if (secim === null) {
     return (

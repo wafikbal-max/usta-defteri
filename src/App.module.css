@@ -12,3 +12,9 @@
     box-shadow: 0 0 0 1px var(--border);
   }
 }
+
+/* Oturum yüklenirken / müşteri ekranı gelene kadar kısa metin */
+.bekle {
+  padding: 24px;
+  color: var(--muted);
+}
