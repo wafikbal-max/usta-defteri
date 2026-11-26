@@ -24,13 +24,20 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
     return sonuc;
   }
 
-  // Canlılık sonraki görevde (Task 7) bağlanır: `canlilik.baslat(bildir)`.
-  void canlilik;
+  /** Canlılık yalnız dinleyen varken çalışır: ilk abonelikte başlar, son dinleyici gidince durur */
+  let canlilikDurdur: (() => void) | undefined;
 
   return {
     subscribe(listener) {
       dinleyiciler.add(listener);
-      return () => dinleyiciler.delete(listener);
+      if (canlilik && !canlilikDurdur) canlilikDurdur = canlilik.baslat(bildir);
+      return () => {
+        dinleyiciler.delete(listener);
+        if (dinleyiciler.size === 0 && canlilikDurdur) {
+          canlilikDurdur();
+          canlilikDurdur = undefined;
+        }
+      };
     },
     ...aracMusteriBolumu(rpc, dukkanId, yaz),
     ...isEmriBolumu(rpc, dukkanId, yaz),
