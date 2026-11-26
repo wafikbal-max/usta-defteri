@@ -54,6 +54,8 @@ function IlkGirisFormu() {
   const [sifre2, setSifre2] = useState('');
   const [hata, setHata] = useState<string | null>(null);
   const [bekle, setBekle] = useState(false);
+  // Bu numarayla hesap zaten var (sifre_yanlis): yeni şifre değil, tek alanda mevcut şifre istenir
+  const [mevcutHesap, setMevcutHesap] = useState(false);
 
   const gonder = async (e: FormEvent) => {
     e.preventDefault();
@@ -62,14 +64,22 @@ function IlkGirisFormu() {
     if (!tel) return setHata(musteriHatasiniCevir('telefon_gecersiz'));
     if (!/^[0-9]{6}$/.test(kod)) return setHata('Davet kodu 6 rakam olmalı.');
     if (sifre.length < EN_AZ_SIFRE) return setHata(musteriHatasiniCevir('sifre_kisa'));
-    if (sifre !== sifre2) return setHata('Şifreler aynı değil.');
+    if (!mevcutHesap && sifre !== sifre2) return setHata('Şifreler aynı değil.');
     setBekle(true);
     setHata(null);
     try {
       const { data, error } = await supabase.functions.invoke<{ eposta?: string }>('davet-kullan', {
         body: { telefon: tel, kod, sifre },
       });
-      if (error) return setHata(musteriHatasiniCevir(await hataAnahtari(error)));
+      if (error) {
+        const anahtar = await hataAnahtari(error);
+        if (anahtar === 'sifre_yanlis' && !mevcutHesap) {
+          setMevcutHesap(true);
+          setSifre('');
+          setSifre2('');
+        }
+        return setHata(musteriHatasiniCevir(anahtar));
+      }
       // Davet kullanıldı (kod artık geçersiz): giriş burada olmazsa "Giriş" sekmesine yönlendir
       const giris = await supabase.auth
         .signInWithPassword({ email: data?.eposta ?? musteriEpostasi(tel), password: sifre })
@@ -98,19 +108,27 @@ function IlkGirisFormu() {
           required
         />
       </Field>
-      <Field label="Yeni şifre" hint={`En az ${EN_AZ_SIFRE} karakter`}>
-        <TextInput type="password" autoComplete="new-password" value={sifre} onChange={(e) => setSifre(e.target.value)} required />
-      </Field>
-      <Field label="Yeni şifre (tekrar)">
-        <TextInput type="password" autoComplete="new-password" value={sifre2} onChange={(e) => setSifre2(e.target.value)} required />
-      </Field>
+      {mevcutHesap ? (
+        <Field label="Mevcut şifreniz" hint="Şifreniz değişmez.">
+          <TextInput type="password" autoComplete="current-password" value={sifre} onChange={(e) => setSifre(e.target.value)} required />
+        </Field>
+      ) : (
+        <>
+          <Field label="Yeni şifre" hint={`En az ${EN_AZ_SIFRE} karakter`}>
+            <TextInput type="password" autoComplete="new-password" value={sifre} onChange={(e) => setSifre(e.target.value)} required />
+          </Field>
+          <Field label="Yeni şifre (tekrar)">
+            <TextInput type="password" autoComplete="new-password" value={sifre2} onChange={(e) => setSifre2(e.target.value)} required />
+          </Field>
+        </>
+      )}
       {hata && (
         <div className={s.hata} role="alert">
           {hata}
         </div>
       )}
-      <Button type="submit" variant="primary" block disabled={bekle || !telefon || !kod || !sifre || !sifre2}>
-        Hesabımı aç
+      <Button type="submit" variant="primary" block disabled={bekle || !telefon || !kod || !sifre || (!mevcutHesap && !sifre2)}>
+        {mevcutHesap ? 'Hesabıma bağla' : 'Hesabımı aç'}
       </Button>
     </form>
   );
@@ -144,7 +162,7 @@ function GirisFormu() {
       <Field label="Telefon">
         <TextInput type="tel" inputMode="tel" autoComplete="username" placeholder="05XX XXX XX XX" value={telefon} onChange={(e) => setTelefon(e.target.value)} required />
       </Field>
-      <Field label="Şifre" hint="Şifrenizi unuttuysanız ustanızdan yeni kod isteyin.">
+      <Field label="Şifre" hint="Şifrenizi unuttuysanız ustanızdan yeni davet kodu isteyin.">
         <TextInput type="password" autoComplete="current-password" value={sifre} onChange={(e) => setSifre(e.target.value)} required />
       </Field>
       {hata && (

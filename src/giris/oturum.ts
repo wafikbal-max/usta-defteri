@@ -59,9 +59,9 @@ export function musteriHatasiniCevir(kodVeyaMesaj: string): string {
     case 'telefon_gecersiz':
       return 'Telefon numarası geçersiz.';
     case 'sifre_yanlis':
-      return 'Bu numarayla zaten bir hesabınız var. Mevcut şifrenizi yazın.';
+      return 'Bu numarayla hesabınız var: mevcut şifrenizi yazın.';
     case 'hesap_baska_dukkanda':
-      return 'Bu hesap başka dükkânlarda da kullanılıyor. Şifre yenilemek için bizimle iletişime geçin.';
+      return 'Bu hesap birden çok dükkânda kayıtlı. Şifreniz için ustanızla görüşün.';
     case 'tekrar_deneyin':
       return 'Lütfen tekrar deneyin.';
   }

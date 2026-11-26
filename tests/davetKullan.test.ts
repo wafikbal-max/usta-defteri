@@ -4,6 +4,7 @@ import { normalizePhone } from '../src/lib/phone';
 import {
   davetKullan,
   musteriEpostasi,
+  sifreDenemesiReddedildiMi,
   telefonuNormallestir,
   type DavetBagimliliklari,
 } from '../supabase/functions/davet-kullan/mantik';
@@ -51,9 +52,12 @@ function sahte(
       sira.push('sifreDogrula');
       return durum.hesap?.sifre === sifre;
     }),
-    hesapBaskaDukkandaMi: vi.fn(async (_id: string, _dukkan: string) => {
-      sira.push('hesapBaskaDukkandaMi');
-      return ayar.baskaDukkanda ?? false;
+    // SQL davet_kullan_kurtarma: başka dükkân kontrolü + tüketim tek işlemde
+    davetiKurtarmaIcinKullan: vi.fn(async (_tel: string, _kod: string, id: string) => {
+      sira.push('davetiKurtarmaIcinKullan');
+      if (ayar.baskaDukkanda) throw new Error('hesap_baska_dukkanda');
+      durum.bagli = id;
+      return davet.musteriId;
     }),
     sifreYenile: vi.fn(async (_id: string, sifre: string) => {
       sira.push('sifreYenile');
@@ -228,10 +232,11 @@ describe('davetKullan — hesap var, davetin kaydı bu hesaba bağlı değil', (
 describe('davetKullan — hesap var ve davetin kaydı bu hesaba bağlı (kurtarma)', () => {
   const bagli = { musteriId: 'musteri-1', dukkanId: 'dukkan-A', hesapId: 'eski-hesap' };
 
-  it('yalnız davet eden dükkânda → önce davet tüketilir, sonra şifre yenilenir ve oturumlar kapanır', async () => {
+  it('yalnız davet eden dükkânda → kontrol + tüketim tek çağrıda, sonra şifre yenilenir ve oturumlar kapanır', async () => {
     const b = sahte({ davet: bagli, hesap: { id: 'eski-hesap', sifre: 'unutulan-sifre' } });
     expect(await davetKullan(girdi, b)).toEqual({ durum: 200, govde: { eposta: EPOSTA } });
-    expect(b.hesapBaskaDukkandaMi).toHaveBeenCalledWith('eski-hesap', 'dukkan-A');
+    expect(b.davetiKurtarmaIcinKullan).toHaveBeenCalledWith('905550000010', '123456', 'eski-hesap');
+    expect(b.davetiKullan).not.toHaveBeenCalled();
     expect(b.sifreYenile).toHaveBeenCalledWith('eski-hesap', 'gizli-sifre');
     expect(b.oturumlariKapat).toHaveBeenCalledWith('eski-hesap');
     expect(b.durum.hesap?.sifre).toBe('gizli-sifre');
@@ -239,14 +244,14 @@ describe('davetKullan — hesap var ve davetin kaydı bu hesaba bağlı (kurtarm
     expect(b.kullaniciAc).not.toHaveBeenCalled();
     expect(b.sifreDogrula).not.toHaveBeenCalled();
     const i = (ad: string) => b.sira.indexOf(ad);
-    expect(i('davetiKullan')).toBeGreaterThan(-1);
-    expect(i('davetiKullan')).toBeLessThan(i('sifreYenile'));
+    expect(i('davetiKurtarmaIcinKullan')).toBeGreaterThan(-1);
+    expect(i('davetiKurtarmaIcinKullan')).toBeLessThan(i('sifreYenile'));
     expect(i('sifreYenile')).toBeLessThan(i('oturumlariKapat'));
   });
 
   it('davet tüketilemezse (yarış) şifre değişmez', async () => {
     const b = sahte({ davet: bagli, hesap: { id: 'eski-hesap', sifre: 'unutulan-sifre' } });
-    b.davetiKullan.mockRejectedValueOnce(new Error('davet_gecersiz'));
+    b.davetiKurtarmaIcinKullan.mockRejectedValueOnce(new Error('davet_gecersiz'));
     expect((await davetKullan(girdi, b)).govde.hata).toBe('davet_gecersiz');
     expect(b.sifreYenile).not.toHaveBeenCalled();
     expect(b.oturumlariKapat).not.toHaveBeenCalled();
@@ -256,9 +261,23 @@ describe('davetKullan — hesap var ve davetin kaydı bu hesaba bağlı (kurtarm
     const b = sahte({ davet: bagli, hesap: { id: 'eski-hesap', sifre: 'unutulan-sifre' }, baskaDukkanda: true });
     expect(await davetKullan(girdi, b)).toEqual({ durum: 400, govde: { hata: 'hesap_baska_dukkanda' } });
     expect(b.durum.hesap?.sifre).toBe('unutulan-sifre');
+    expect(b.durum.bagli).toBeNull();
     expect(b.davetiKullan).not.toHaveBeenCalled();
     expect(b.sifreYenile).not.toHaveBeenCalled();
     expect(b.oturumlariKapat).not.toHaveBeenCalled();
+  });
+});
+
+describe('sifreDenemesiReddedildiMi (Edge Function sifreDogrula)', () => {
+  it('yanlış şifre ve onaylanmamış e-posta "şifre yanlış" sayılır (500 değil)', () => {
+    expect(sifreDenemesiReddedildiMi({ code: 'invalid_credentials', message: 'Invalid login credentials' })).toBe(true);
+    expect(sifreDenemesiReddedildiMi({ message: 'Invalid login credentials' })).toBe(true);
+    expect(sifreDenemesiReddedildiMi({ code: 'email_not_confirmed', message: 'Email not confirmed' })).toBe(true);
+    expect(sifreDenemesiReddedildiMi({ message: 'Email not confirmed' })).toBe(true);
+  });
+  it('başka hatalar yanlış şifre sayılmaz (sunucu hatası olarak yükselir)', () => {
+    expect(sifreDenemesiReddedildiMi({ code: 'over_request_rate_limit', message: 'Too many requests' })).toBe(false);
+    expect(sifreDenemesiReddedildiMi({ message: 'fetch failed' })).toBe(false);
   });
 });
 
@@ -267,10 +286,8 @@ describe('musteriHatasiniCevir', () => {
     expect(musteriHatasiniCevir('davet_gecersiz')).toBe('Kod ya da telefon yanlış. Ustanızdan yeni kod isteyin.');
     expect(musteriHatasiniCevir('cok_deneme')).toBe('Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.');
     expect(musteriHatasiniCevir('sifre_kisa')).toBe('Şifre en az 8 karakter olmalı.');
-    expect(musteriHatasiniCevir('sifre_yanlis')).toBe('Bu numarayla zaten bir hesabınız var. Mevcut şifrenizi yazın.');
-    expect(musteriHatasiniCevir('hesap_baska_dukkanda')).toBe(
-      'Bu hesap başka dükkânlarda da kullanılıyor. Şifre yenilemek için bizimle iletişime geçin.',
-    );
+    expect(musteriHatasiniCevir('sifre_yanlis')).toBe('Bu numarayla hesabınız var: mevcut şifrenizi yazın.');
+    expect(musteriHatasiniCevir('hesap_baska_dukkanda')).toBe('Bu hesap birden çok dükkânda kayıtlı. Şifreniz için ustanızla görüşün.');
     expect(musteriHatasiniCevir('tekrar_deneyin')).toBe('Lütfen tekrar deneyin.');
   });
   it('Supabase giriş hatası ve bilinmeyen hata ham gösterilmez', () => {

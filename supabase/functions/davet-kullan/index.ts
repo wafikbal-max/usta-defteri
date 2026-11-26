@@ -3,7 +3,7 @@
 // service_role anahtarı yalnız Supabase'in kendi ortam değişkeninden okunur; koda yazılmaz.
 // Telefon, kod ve şifre ASLA loglanmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { davetKullan, type DavetBagimliliklari } from './mantik.ts';
+import { davetKullan, sifreDenemesiReddedildiMi, type DavetBagimliliklari } from './mantik.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -40,10 +40,10 @@ function bagimliliklar(db: NonNullable<typeof admin>): DavetBagimliliklari {
       if (!d?.gecerli || !d.musteriId || !d.dukkanId) return null;
       return { musteriId: d.musteriId, dukkanId: d.dukkanId, hesapId: d.hesapId ?? null };
     },
-    async hesapBaskaDukkandaMi(id, dukkanId) {
-      const { data, error } = await db.rpc('hesap_baska_dukkanda_mi', { p_kullanici: id, p_dukkan: dukkanId });
+    async davetiKurtarmaIcinKullan(tel, kod, kullaniciId) {
+      const { data, error } = await db.rpc('davet_kullan_kurtarma', { p_telefon: tel, p_kod: kod, p_kullanici: kullaniciId });
       hataAt(error);
-      return data === true;
+      return String(data);
     },
     async sifreDogrula(eposta, sifre) {
       if (!anonAnahtar || !url) throw new Error('ortam_eksik');
@@ -51,7 +51,8 @@ function bagimliliklar(db: NonNullable<typeof admin>): DavetBagimliliklari {
       const deneme = createClient(url, anonAnahtar, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data, error } = await deneme.auth.signInWithPassword({ email: eposta, password: sifre });
       if (error) {
-        if (error.code === 'invalid_credentials' || /Invalid login credentials/i.test(error.message)) return false;
+        // Onaylanmamış e-posta (herkese açık kayıtla işgal edilmiş adres) da "şifre yanlış": 500 değil
+        if (sifreDenemesiReddedildiMi(error)) return false;
         throw new Error(error.message);
       }
       if (data.session) await deneme.auth.signOut({ scope: 'local' });

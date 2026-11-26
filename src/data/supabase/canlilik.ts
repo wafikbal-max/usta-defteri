@@ -1,6 +1,7 @@
 /**
  * Canlılık: Supabase Realtime (dükkâna göre süzülmüş) + seyrek emniyet tazelemesi.
- * Olaylar 300 ms toplanır; bağlantı kopukken sık, bağlıyken seyrek, sekme görünmezken hiç tazelenmez.
+ * Olaylar 300 ms toplanır; bağlantı kopukken sık, bağlıyken seyrek, sekme görünmezken hiç tazelenmez
+ * (gizli sekmede gelen realtime olayı ya da yeniden bağlanma yalnız bekleyen tazeleme olur; görünür olunca bir kez tazelenir).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -75,11 +76,16 @@ export function supabaseCanlilik(
         }, aralik);
       };
 
+      /** Görünürse hemen tazeler; gizliyse tazeleme görünür olunca yapılır (görünürlük dinleyicisi) */
+      const tazele = () => {
+        if (!bitti && zaman.gorunurMu()) degisti();
+      };
+
       const olayGeldi = () => {
-        if (bitti || toplamaZamani !== undefined) return;
+        if (bitti || toplamaZamani !== undefined || !zaman.gorunurMu()) return;
         toplamaZamani = zaman.setTimeout(() => {
           toplamaZamani = undefined;
-          if (!bitti) degisti();
+          tazele();
         }, TOPLAMA_MS);
       };
 
@@ -98,7 +104,7 @@ export function supabaseCanlilik(
         emniyetiKur();
         // Kopukken kaçan olaylar için: yeniden bağlanınca bir kez tazele (ilk bağlanışta değil; ilk okuma zaten güncel)
         if (yeni) {
-          if (birKezBagliydi && !bitti) degisti();
+          if (birKezBagliydi) tazele();
           birKezBagliydi = true;
         }
       });

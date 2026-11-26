@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { repo } from '../../data/repo';
+import { takipRepo } from '../../data/takipRepo';
+import { supabase } from '../../giris/istemci';
 import type { PublicWorkOrderView } from '../../domain/tracking';
 import { useQuery } from '../../hooks/useQuery';
 import { formatMoney } from '../../lib/format';
@@ -17,17 +18,22 @@ const fmtDateTime = (iso: string) =>
   new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 const fmtQty = (n: number) => String(n).replace('.', ',');
 
+/** Bulut yapılandırması varsa oturumdan bağımsız Supabase, yoksa demo repo (giriş beklenmez) */
+const takip = takipRepo(supabase);
+
 /**
  * Müşterinin, giriş yapmadan bağlantıyla açtığı sayfa: /takip/:token
  * Uygulama menüsü ve alt sekme çubuğu yok. Veri yalnızca
- * repo.getPublicWorkOrderView'dan gelir (iç bilgiler o tipte yok).
+ * getPublicWorkOrderView'dan gelir (iç bilgiler o tipte yok); kaynak takipRepo'dur (giriş gerekmez).
  */
 export function TrackingScreen() {
   const { token = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const fromUsta = (location.state as { fromUsta?: string } | null)?.fromUsta;
-  const { data: view, loading } = useQuery(() => repo.getPublicWorkOrderView(token), [token]);
+  // Karar verilince görünüm yeniden okunur (bulut repo'su ekrandaki `repo` aboneliğine haber vermez)
+  const [surum, setSurum] = useState(0);
+  const { data: view, loading } = useQuery(() => takip.getPublicWorkOrderView(token), [token, surum]);
 
   return (
     <div className={s.page}>
@@ -41,7 +47,7 @@ export function TrackingScreen() {
         {loading && view === undefined ? (
           <div className={s.loading}>Yükleniyor…</div>
         ) : view ? (
-          <TrackingContent view={view} token={token} />
+          <TrackingContent view={view} token={token} kararVerildi={() => setSurum((n) => n + 1)} />
         ) : (
           <div className={s.invalid}>
             <div className={s.invalidIcon} aria-hidden="true">
@@ -55,7 +61,7 @@ export function TrackingScreen() {
   );
 }
 
-function TrackingContent({ view, token }: { view: PublicWorkOrderView; token: string }) {
+function TrackingContent({ view, token, kararVerildi }: { view: PublicWorkOrderView; token: string; kararVerildi: () => void }) {
   const [downloading, setDownloading] = useState(false);
   const plateText = formatPlate(view.vehicle.plate);
 
@@ -79,7 +85,7 @@ function TrackingContent({ view, token }: { view: PublicWorkOrderView; token: st
         <div className={s.small}>İş emri {view.workOrderNo}</div>
       </header>
 
-      <QuoteCard view={view} token={token} />
+      <QuoteCard view={view} token={token} kararVerildi={kararVerildi} />
 
       <section className={s.card}>
         <h2 className={s.h2}>Aracınızın durumu</h2>
@@ -156,7 +162,7 @@ function TrackingContent({ view, token }: { view: PublicWorkOrderView; token: st
 }
 
 /** Bekleyen teklif kartı ya da verilmiş kararın kilitli hali */
-function QuoteCard({ view, token }: { view: PublicWorkOrderView; token: string }) {
+function QuoteCard({ view, token, kararVerildi }: { view: PublicWorkOrderView; token: string; kararVerildi: () => void }) {
   const run = useAction();
   const confirm = useConfirm();
   const [agreed, setAgreed] = useState(false);
@@ -188,11 +194,12 @@ function QuoteCard({ view, token }: { view: PublicWorkOrderView; token: string }
       if (!yes) return;
     }
     setBusy(true);
-    await run(
-      () => repo.decideQuoteViaLink(token, q.id, decision, { userAgent: navigator.userAgent }),
+    const ok = await run(
+      () => takip.decideQuoteViaLink(token, q.id, decision, { userAgent: navigator.userAgent }),
       decision === 'onaylandi' ? 'Onayınız alındı' : 'Kararınız iletildi',
     );
     setBusy(false);
+    if (ok) kararVerildi();
   };
 
   return (

@@ -27,15 +27,8 @@ export default defineConfig({
       workbox: {
         // PDF fontları (public/fonts) ve PDF modülü de önbelleğe girsin: fiş internetsiz de üretilsin
         globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2}'],
+        // Manrope uygulamayla gelir (@fontsource-variable/manrope, woff2): Google'a istek gitmez, çevrimdışı çalışır.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        // Google Fonts'u da önbelleğe al: sanayide internet kesik olabiliyor.
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: { cacheName: 'google-fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } },
-          },
-        ],
       },
     }),
   ],

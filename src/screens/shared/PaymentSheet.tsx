@@ -5,7 +5,7 @@ import { formatMoney, kurusToInput, parseMoney } from '../../lib/format';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
 import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
-import { useAction } from '../../ui/feedback';
+import { hataMetni, useAction } from '../../ui/feedback';
 import { Field, MoneyInput, Segmented } from '../../ui/Fields';
 import s from '../screens.module.css';
 import { METHOD_OPTIONS } from './options';
@@ -49,7 +49,13 @@ export function PaymentSheet({
       setError('Tutarı yazın. Örnek: 1500 ya da 1.500,50');
       return;
     }
-    if (!(await guard())) return;
+    // Kapalı gün sorgusu da hata verebilir (bağlantı yok vb.): düğme sessizce çalışmaz kalmasın
+    try {
+      if (!(await guard())) return;
+    } catch (err) {
+      setError(hataMetni(err));
+      return;
+    }
     const ok = await run(
       () => repo.addPayment({ customerId: customer.id, workOrderId, amount: kurus, method }),
       `${formatMoney(kurus)} ödeme alındı`,

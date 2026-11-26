@@ -20,6 +20,7 @@ describe('sqlHatasiniCevir', () => {
     ['durum_gecilemez', 'Bu duruma buradan geçilemez.'],
     ['teslim_icin_teslim_et', 'Teslim için "Teslim et" düğmesini kullanın.'],
     ['dogrudan_is_emri_yok', 'İş emri yalnız uygulamadan açılabilir.'],
+    ['dogrudan_degisiklik_yok', 'Bu bilgi yalnız uygulamadan değiştirilebilir.'],
     ['aciklama_gerekli', 'Açıklama yazın.'],
     ['adet_gecersiz', 'Adet sıfırdan büyük olmalı.'],
     ['fiyat_gecersiz', 'Fiyat hatalı.'],

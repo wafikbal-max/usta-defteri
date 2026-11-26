@@ -13,7 +13,7 @@ import { formatPhone } from '../../lib/phone';
 import { fillTemplate } from '../../lib/template';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Button, WhatsAppIcon } from '../../ui/Button';
-import { useAction, useConfirm } from '../../ui/feedback';
+import { hataMetni, useAction, useConfirm } from '../../ui/feedback';
 import { Card, EmptyState, Loading, Money, Screen, Section } from '../../ui/Layout';
 import { Plate } from '../../ui/Plate';
 import { StatusChip, StatusSteps } from '../../ui/Status';
@@ -455,7 +455,13 @@ function DeliverSheet({
         setError('Tutarı yazın ya da boş bırakın. Örnek: 1500 ya da 1.500,50');
         return;
       }
-      if (!(await guard())) return;
+      // Kapalı gün sorgusu reddedilirse (bağlantı yok vb.) hata gösterilir; düğme sessizce çalışmaz kalmaz
+      try {
+        if (!(await guard())) return;
+      } catch (err) {
+        setError(hataMetni(err));
+        return;
+      }
       payment = { amount: kurus, method };
     }
     const ok = await run(

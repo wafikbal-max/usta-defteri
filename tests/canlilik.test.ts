@@ -174,6 +174,32 @@ describe('supabaseCanlilik', () => {
       vi.useRealTimers();
     }
   });
+
+  it('gizli sekmede realtime olayı ve yeniden bağlanma tazelemez; görünür olunca yalnız bir kez', () => {
+    vi.useFakeTimers();
+    try {
+      const f = sahteIstemci();
+      const z = sahteZaman();
+      const degisti = vi.fn();
+      supabaseCanlilik(f.istemci, 'd1', z.zaman).baslat(degisti);
+      f.durum('SUBSCRIBED');
+      // Görünürken gelen olay toplanırken sekme gizlenirse çağrı yapılmaz
+      f.olay();
+      z.gorunurYap(false);
+      vi.advanceTimersByTime(1000);
+      for (let i = 0; i < 3; i++) f.olay();
+      f.durum('CLOSED');
+      f.durum('SUBSCRIBED');
+      vi.advanceTimersByTime(1000);
+      expect(degisti).not.toHaveBeenCalled();
+      z.gorunurYap(true);
+      expect(degisti).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1000);
+      expect(degisti).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('createSupabaseRepo canlılık bağlantısı', () => {

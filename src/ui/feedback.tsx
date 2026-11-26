@@ -99,6 +99,11 @@ function useFeedback() {
 export const useConfirm = () => useFeedback().confirm;
 export const useToast = () => useFeedback().toast;
 
+/** Kullanıcıya gösterilecek hata metni: RepoError'un Türkçe mesajı, değilse genel metin (ham hata gösterilmez) */
+export function hataMetni(err: unknown): string {
+  return err instanceof RepoError ? err.message : 'Bir sorun oldu, tekrar deneyin.';
+}
+
 /**
  * Repo çağrısını çalıştırır; RepoError gelirse mesajını kullanıcıya gösterir.
  * Başarılıysa true döner.
@@ -113,7 +118,7 @@ export function useAction() {
         return true;
       } catch (err) {
         console.error(err);
-        toast(err instanceof RepoError ? err.message : 'Bir sorun oldu, tekrar deneyin.', 'error');
+        toast(hataMetni(err), 'error');
         return false;
       }
     },

@@ -31,6 +31,7 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   durum_gecilemez: DURUM_GECILEMEZ,
   teslim_icin_teslim_et: 'Teslim için "Teslim et" düğmesini kullanın.',
   dogrudan_is_emri_yok: 'İş emri yalnız uygulamadan açılabilir.',
+  dogrudan_degisiklik_yok: 'Bu bilgi yalnız uygulamadan değiştirilebilir.',
   // Kalem ve teklif (Dexie workOrderRepo.ts / ortak/dogrulama.ts / domain/tracking.ts ile aynı metinler)
   aciklama_gerekli: 'Açıklama yazın.',
   adet_gecersiz: 'Adet sıfırdan büyük olmalı.',
