@@ -564,12 +564,226 @@ for (const [ad, sql, p] of [
 o.sonuc('müşteri hesabı borclular / odeme_ekle çağıramaz', hata(await cagir(U.m1, 'borclular', '$1::uuid', D.A), 'yetki_yok')
   && hata(await odeme(U.m1, M.m1A, 100), 'yetki_yok'));
 
+// ---------- Stok, parçacı ve kasa (Task 6) ----------
+const sj = (r) => r.rows?.[0]?.s;
+const kasaGiris = (dukkan, yon, tutar, yontem, an, kategori = 'diger') =>
+  o.q(`insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, tarih) values ($1, $2, $3, $4, $5, $6::timestamptz) returning id`,
+    [dukkan, yon, tutar, yontem, kategori, an]).then((r) => r[0].id);
+
+// İstanbul gün sınırı: 23:30 (UTC 20:30) önceki günde, 00:30 (UTC 21:30) ertesi günde
+const k2330 = await kasaGiris(D.A, 'giris', 1111, 'nakit', '2026-11-26T20:30:00Z');
+const k0030 = await kasaGiris(D.A, 'giris', 2222, 'nakit', '2026-11-26T21:30:00Z');
+const g26 = sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, '2026-11-26'));
+const g27 = sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, '2026-11-27'));
+const idler = (g) => (g?.entries ?? []).map((e) => e.entry.id);
+o.sonuc('İstanbul 23:30 tahsilatı 26\'sında, 00:30 olanı 27\'sinde', idler(g26).includes(k2330) && !idler(g26).includes(k0030)
+  && idler(g27).includes(k0030) && !idler(g27).includes(k2330), JSON.stringify([idler(g26), idler(g27)]));
+
+// Kasa yetkisiz çalışan para fonksiyonlarını çağıramaz; stok listesini görür (alış fiyatı 0)
+const stokA = (await o.q(`insert into stok_kartlari (dukkan_id, ad, marka, birim, satis_fiyati, min_miktar) values ($1, 'Yağ filtresi', 'Mann', 'adet', 35000, 2) returning id`, [D.A]))[0].id;
+await o.q(`insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values ($1, $2, 18000)`, [stokA, D.A]);
+const parA = (await o.q(`insert into parcacilar (dukkan_id, ad) values ($1, 'Başkent Oto') returning id`, [D.A]))[0].id;
+const alisBilgi = (stok, adet, maliyet, odeme, ek = {}) => JSON.stringify({ stockItemId: stok, qty: adet, unitCost: maliyet, payment: odeme, ...ek });
+const yetkisizDenemeler = [
+  ['kasa_gunu', 'kasa_gunu', '$1::uuid, $2::date', D.A, '2026-11-26'],
+  ['stok_alisi', 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 100, { mode: 'kasa', method: 'nakit' })],
+  ['parcaci_odeme', 'parcaci_odeme', '$1::uuid, 100::bigint, $2, null::timestamptz', parA, 'nakit'],
+  ['parcaci_detay', 'parcaci_detay', '$1::uuid', parA],
+  ['gider_ekle', 'gider_ekle', '$1::uuid, $2::jsonb', D.A, JSON.stringify({ amount: 100, method: 'nakit', category: 'kira', description: '' })],
+  ['kasa_kaydi_sil', 'kasa_kaydi_sil', '$1::uuid', k2330],
+  ['gun_sonu_kapat', 'gun_sonu_kapat', `$1::uuid, $2::date, 100::bigint, ''`, D.A, '2019-01-01'],
+  ['gun_kapali_mi', 'gun_kapali_mi', '$1::uuid, $2::date', D.A, '2019-01-01'],
+];
+for (const [ad, fn, imza, ...p] of yetkisizDenemeler)
+  o.sonuc(`kasa yetkisiz çalışan ${ad} çağıramaz → kasa_yetkisi_yok`, hata(await cagir(U.calisanA, fn, imza, ...p), 'kasa_yetkisi_yok'));
+o.sonuc('reddedilen denemeler kayıt yazmadı', (await o.q(`select count(*)::int as n from gun_sonlari where dukkan_id = $1`, [D.A]))[0].n === 0
+  && (await o.q(`select count(*)::int as n from stok_hareketleri where stok_karti_id = $1`, [stokA]))[0].n === 0
+  && (await o.q(`select count(*)::int as n from kasa_hareketleri where id = $1`, [k2330]))[0].n === 1);
+const lsY = (sj(await cagir(U.calisanA, 'stok_listele', `$1::uuid, ''`, D.A)) ?? []).find((x) => x.item.id === stokA);
+o.sonuc('kasa yetkisiz çalışan stok listesini görür, alış fiyatı 0', lsY?.item.purchasePrice === 0 && lsY.item.salePrice === 35000 && lsY.qty === 0, JSON.stringify(lsY));
+const lsK = (sj(await cagir(U.kasaciA, 'stok_listele', `$1::uuid, ''`, D.A)) ?? []).find((x) => x.item.id === stokA);
+o.sonuc('kasa yetkili çalışan alış fiyatını görür', lsK?.item.purchasePrice === 18000, JSON.stringify(lsK));
+const spY = (sj(await cagir(U.calisanA, 'parcacilari_listele', '$1::uuid', D.A)) ?? []).find((x) => x.supplier.id === parA);
+o.sonuc('kasa yetkisiz çalışan parçacı kartlarını görür, bakiye 0', spY?.balance === 0 && spY.supplier.name === 'Başkent Oto', JSON.stringify(spY));
+
+// Stok alışı: borç ve kasa dalları, kart fiyatı, parçacı bakiyesi
+const al1 = await cagir(U.kasaciA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 5, 18000, { mode: 'borc' }, { supplierId: parA }));
+const al1j = sj(al1);
+o.sonuc('stok_alisi (borç): StockMovement döner, parçacıya 90000 borç, kasa kaydı yok', !al1.hata && al1j?.reason === 'alis' && al1j.delta === 5 && al1j.unitCost === 18000 && al1j.supplierId === parA
+  && Number((await o.q(`select coalesce(sum(tutar), 0) as t from parcaci_hareketleri where parcaci_id = $1 and tur = 'borc'`, [parA]))[0].t) === 90000
+  && (await o.q(`select count(*)::int as n from kasa_hareketleri where stok_hareketi_id = $1`, [al1j?.id]))[0].n === 0, JSON.stringify(al1));
+const al2j = sj(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 2.5, 20000, { mode: 'kasa', method: 'kart' })));
+const alK = (await o.q(`select yon, tutar::int as tutar, yontem, kategori, aciklama from kasa_hareketleri where stok_hareketi_id = $1`, [al2j?.id]))[0];
+o.sonuc('stok_alisi (kasa): kasadan çıkış, açıklama Dexie ile aynı, kartın alış fiyatı güncellenir', alK?.yon === 'cikis' && alK.tutar === 50000 && alK.yontem === 'kart' && alK.kategori === 'parca_alis'
+  && alK.aciklama === 'Stok alışı: Yağ filtresi × 2,5'
+  && Number((await o.q(`select alis_fiyati from stok_maliyetleri where stok_karti_id = $1`, [stokA]))[0].alis_fiyati) === 20000, JSON.stringify(alK));
+o.sonuc('stok_alisi hatalı girdi: adet 0, borç parçacısız, ödeme şekli yok', hata(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 0, 100, { mode: 'kasa', method: 'nakit' })), 'adet_gecersiz')
+  && hata(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 100, { mode: 'borc' })), 'parcaci_gerekli')
+  && hata(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 100, { mode: 'kasa', method: 'cek' })), 'odeme_yontemi_hatali')
+  && hata(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 1.5, { mode: 'kasa', method: 'nakit' })), 'maliyet_gecersiz'));
+o.sonuc('stok_alisi: tutar 0 ise ödeme şekli gerekmez, para hareketi yazılmaz', !(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 0, null))).hata);
+const pd = sj(await cagir(U.kasaciA, 'parcaci_detay', '$1::uuid', parA));
+o.sonuc('parcaci_detay: bakiye ve hareketler', pd?.balance === 90000 && pd.entries.length === 1 && pd.entries[0].kind === 'borc' && pd.entries[0].amount === 90000, JSON.stringify(pd));
+const stokDetayY = sj(await cagir(U.calisanA, 'stok_detay', '$1::uuid', stokA));
+o.sonuc('stok_detay: kasa yetkisiz çalışan miktarı görür, hareketler ve maliyet gizli', stokDetayY?.qty === 8.5 && stokDetayY.item.purchasePrice === 0 && stokDetayY.movements.length === 0, JSON.stringify(stokDetayY));
+const stokDetayK = sj(await cagir(U.kasaciA, 'stok_detay', '$1::uuid', stokA));
+o.sonuc('stok_detay: kasa yetkili hareketleri yeniden eskiye görür', stokDetayK?.item.purchasePrice === 0 && /* son alış maliyeti 0 */ stokDetayK.movements.length === 3
+  && stokDetayK.movements[0].movement.date >= stokDetayK.movements[2].movement.date, JSON.stringify(stokDetayK).slice(0, 300));
+
+// Parçacıya ödeme ve gün içi kasa
+const po = await cagir(U.kasaciA, 'parcaci_odeme', '$1::uuid, 40000::bigint, $2, null::timestamptz', parA, 'nakit');
+const poK = (await o.q(`select k.yon, k.tutar::int as tutar, k.kategori, k.aciklama from kasa_hareketleri k join parcaci_hareketleri h on h.id = k.parcaci_hareketi_id where h.parcaci_id = $1 and h.tur = 'odeme'`, [parA]))[0];
+o.sonuc('parcaci_odeme: ödeme + kasa çıkışı (açıklama parçacı adı), bakiye 50000', !po.hata && poK?.yon === 'cikis' && poK.tutar === 40000 && poK.kategori === 'parcaci_odeme' && poK.aciklama === 'Başkent Oto'
+  && sj(await cagir(U.kasaciA, 'parcaci_detay', '$1::uuid', parA))?.balance === 50000, JSON.stringify([po, poK]));
+o.sonuc('parcaci_odeme hatalı girdi', hata(await cagir(U.kasaciA, 'parcaci_odeme', '$1::uuid, 0::bigint, $2, null::timestamptz', parA, 'nakit'), 'tutar_gecersiz')
+  && hata(await cagir(U.kasaciA, 'parcaci_odeme', '$1::uuid, 10::bigint, $2, null::timestamptz', parA, 'cek'), 'odeme_yontemi_hatali'));
+
+// Sayım
+const sy = await cagir(U.calisanA, 'stok_sayim', `$1::uuid, 3::numeric, ' Sayım '`, stokA);
+o.sonuc('stok_sayim: kasa yetkisiz çalışan sayabilir; miktar verilen değere gelir, not kırpılır', !sy.hata
+  && sj(await cagir(U.calisanA, 'stok_detay', '$1::uuid', stokA))?.qty === 3
+  && (await o.q(`select degisim::float as d, neden, not_metni from stok_hareketleri where stok_karti_id = $1 and neden = 'duzeltme'`, [stokA]))[0]?.not_metni === 'Sayım', JSON.stringify(sy));
+await cagir(U.sahipA, 'stok_sayim', `$1::uuid, 3::numeric, ''`, stokA);
+o.sonuc('stok_sayim: fark 0 ise hareket yazılmaz', (await o.q(`select count(*)::int as n from stok_hareketleri where stok_karti_id = $1 and neden = 'duzeltme'`, [stokA]))[0].n === 1);
+o.sonuc('stok_sayim: sayı yok → miktar_hatali', hata(await cagir(U.sahipA, 'stok_sayim', `$1::uuid, null::numeric, ''`, stokA), 'miktar_hatali'));
+
+// Stok kartı kaydet
+const sk = (k, dukkan, bilgi, id = null) => cagir(k, 'stok_karti_kaydet', '$1::uuid, $2::jsonb, $3::uuid', dukkan, JSON.stringify(bilgi), id);
+const kart = { name: ' Balata ', brand: ' Bosch ', unit: 'takim', purchasePrice: 25000, salePrice: 40000, minQty: 1, partCode: ' B-1 ' };
+const sk1 = sj(await sk(U.sahipA, D.A, kart));
+o.sonuc('stok_karti_kaydet: kart oluşur (kırpılır), alış fiyatı maliyet tablosunda', sk1?.name === 'Balata' && sk1.brand === 'Bosch' && sk1.partCode === 'B-1' && sk1.purchasePrice === 25000 && sk1.active === true
+  && Number((await o.q(`select alis_fiyati from stok_maliyetleri where stok_karti_id = $1`, [sk1?.id]))[0].alis_fiyati) === 25000, JSON.stringify(sk1));
+const sk2 = sj(await sk(U.sahipA, D.A, { ...kart, purchasePrice: 26000, active: false, partCode: undefined }, sk1.id));
+o.sonuc('stok_karti_kaydet: düzeltme; parça kodu verilmezse silinir', sk2?.id === sk1.id && sk2.purchasePrice === 26000 && sk2.active === false && sk2.partCode === undefined, JSON.stringify(sk2));
+const skY = sj(await sk(U.calisanA, D.A, { ...kart, name: 'Yeni', purchasePrice: 0 }));
+o.sonuc('kasa yetkisiz çalışan kart açabilir (alış fiyatı 0); düzeltince maliyet değişmez', skY?.purchasePrice === 0
+  && !(await sk(U.calisanA, D.A, { ...kart, purchasePrice: 0, salePrice: 41000 }, sk1.id)).hata
+  && Number((await o.q(`select alis_fiyati from stok_maliyetleri where stok_karti_id = $1`, [sk1.id]))[0].alis_fiyati) === 26000);
+o.sonuc('kasa yetkisiz çalışan alış fiyatı yazamaz → kasa_yetkisi_yok', hata(await sk(U.calisanA, D.A, kart), 'kasa_yetkisi_yok'));
+o.sonuc('stok_karti_kaydet doğrulama', hata(await sk(U.sahipA, D.A, { ...kart, name: ' ' }), 'parca_adi_gerekli')
+  && hata(await sk(U.sahipA, D.A, { ...kart, purchasePrice: -1 }), 'alis_fiyati_gecersiz')
+  && hata(await sk(U.sahipA, D.A, { ...kart, salePrice: 1.5 }), 'satis_fiyati_gecersiz')
+  && hata(await sk(U.sahipA, D.A, { ...kart, minQty: -1 }), 'min_miktar_gecersiz')
+  && hata(await sk(U.sahipA, D.A, { ...kart, unit: 'kutu' }), 'birim_gecersiz'));
+const stokAramasi = async (q) => (sj(await cagir(U.sahipA, 'stok_listele', '$1::uuid, $2', D.A, q)) ?? []).map((x) => x.item.id);
+o.sonuc('stok_listele arama: ad, marka, parça kodu (Türkçe büyük/küçük harf)', (await stokAramasi('YAĞ')).includes(stokA) && !(await stokAramasi('YAĞ')).includes(sk1.id)
+  && (await stokAramasi(' bosch ')).includes(sk1.id) && !(await stokAramasi(' bosch ')).includes(stokA) && (await stokAramasi('b-1')).includes(sk1.id) && !(await stokAramasi('b-1')).includes(stokA)
+  && (await stokAramasi('xyz-yok')).length === 0);
+
+// Parçacı kaydet
+const pk = (k, dukkan, bilgi, id = null) => cagir(k, 'parcaci_kaydet', '$1::uuid, $2::jsonb, $3::uuid', dukkan, JSON.stringify(bilgi), id);
+const pk1 = sj(await pk(U.calisanA, D.A, { name: ' Yeni Parçacı ', phone: '905550000140', note: ' not ' }));
+o.sonuc('parcaci_kaydet: kırpılır; kasa yetkisiz çalışan da ekleyebilir', pk1?.name === 'Yeni Parçacı' && pk1.phone === '905550000140' && pk1.note === 'not', JSON.stringify(pk1));
+o.sonuc('parcaci_kaydet doğrulama', hata(await pk(U.sahipA, D.A, { name: ' ', phone: '', note: '' }), 'parcaci_adi_gerekli')
+  && hata(await pk(U.sahipA, D.A, { name: 'X', phone: '123', note: '' }), 'telefon_gecersiz'));
+
+// Başka dükkân
+const stokB = (await o.q(`insert into stok_kartlari (dukkan_id, ad, birim) values ($1, 'B parçası', 'adet') returning id`, [D.B]))[0].id;
+await o.q(`insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values ($1, $2, 500)`, [stokB, D.B]);
+const parB = (await o.q(`insert into parcacilar (dukkan_id, ad) values ($1, 'B parçacı') returning id`, [D.B]))[0].id;
+const kB = await kasaGiris(D.B, 'cikis', 700, 'nakit', '2020-01-01T10:00:00Z');
+const onceB = async () => (await o.q(`select (select count(*)::int from stok_hareketleri where dukkan_id = $1) as s, (select count(*)::int from kasa_hareketleri where dukkan_id = $1) as k,
+  (select count(*)::int from parcaci_hareketleri where dukkan_id = $1) as p, (select count(*)::int from stok_kartlari where dukkan_id = $1) as c, (select count(*)::int from parcacilar where dukkan_id = $1) as q,
+  (select count(*)::int from gun_sonlari where dukkan_id = $1) as g`, [D.B]))[0];
+const bOnce = await onceB();
+const yetkiYok = async (ad, ...r) => o.sonuc(`A üyesi B dükkânına dokunamaz: ${ad}`, hata(r[0], 'yetki_yok'));
+await yetkiYok('stok_alisi(B kartı)', await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokB, 1, 100, { mode: 'kasa', method: 'nakit' })));
+await yetkiYok('stok_sayim(B kartı)', await cagir(U.sahipA, 'stok_sayim', `$1::uuid, 9::numeric, ''`, stokB));
+await yetkiYok('stok_detay(B kartı)', await cagir(U.sahipA, 'stok_detay', '$1::uuid', stokB));
+await yetkiYok('stok_listele(B)', await cagir(U.sahipA, 'stok_listele', `$1::uuid, ''`, D.B));
+await yetkiYok('stok_karti_kaydet(B)', await sk(U.sahipA, D.B, kart));
+await yetkiYok('parcaci_odeme(B parçacısı)', await cagir(U.sahipA, 'parcaci_odeme', '$1::uuid, 100::bigint, $2, null::timestamptz', parB, 'nakit'));
+await yetkiYok('parcaci_detay(B parçacısı)', await cagir(U.sahipA, 'parcaci_detay', '$1::uuid', parB));
+await yetkiYok('parcacilari_listele(B)', await cagir(U.sahipA, 'parcacilari_listele', '$1::uuid', D.B));
+await yetkiYok('parcaci_kaydet(B)', await pk(U.sahipA, D.B, { name: 'X', phone: '', note: '' }));
+await yetkiYok('kasa_gunu(B)', await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.B, '2020-01-01'));
+await yetkiYok('gider_ekle(B)', await cagir(U.sahipA, 'gider_ekle', '$1::uuid, $2::jsonb', D.B, JSON.stringify({ amount: 100, method: 'nakit', category: 'kira', description: '' })));
+await yetkiYok('kasa_kaydi_sil(B kaydı)', await cagir(U.sahipA, 'kasa_kaydi_sil', '$1::uuid', kB));
+await yetkiYok('gun_sonu_kapat(B)', await cagir(U.sahipA, 'gun_sonu_kapat', `$1::uuid, $2::date, 100::bigint, ''`, D.B, '2020-01-01'));
+await yetkiYok('gun_kapali_mi(B)', await cagir(U.sahipA, 'gun_kapali_mi', '$1::uuid, $2::date', D.B, '2020-01-01'));
+o.sonuc('A üyesi kendi dükkânında B\'nin kartını/parçacısını kullanamaz', hata(await sk(U.sahipA, D.A, kart, stokB), 'stok_karti_bulunamadi')
+  && hata(await pk(U.sahipA, D.A, { name: 'X', phone: '', note: '' }, parB), 'parcaci_bulunamadi')
+  && hata(await cagir(U.sahipA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 1, 100, { mode: 'borc' }, { supplierId: parB })), 'parcaci_bulunamadi'));
+o.sonuc('reddedilen denemeler B\'ye hiçbir kayıt yazmadı', JSON.stringify(await onceB()) === JSON.stringify(bOnce));
+
+// Gider ve silme
+const gd = (k, dukkan, bilgi) => cagir(k, 'gider_ekle', '$1::uuid, $2::jsonb', dukkan, JSON.stringify(bilgi));
+const gdj = sj(await gd(U.kasaciA, D.A, { amount: 20000, method: 'nakit', category: 'kira', description: 'Kira', date: '2019-03-01T09:00:00.000Z' }));
+o.sonuc('gider_ekle: CashEntry (çıkış, verilen tarih)', gdj?.direction === 'cikis' && gdj.amount === 20000 && gdj.category === 'kira' && gdj.date === '2019-03-01T09:00:00.000Z' && gdj.description === 'Kira', JSON.stringify(gdj));
+o.sonuc('gider_ekle doğrulama', hata(await gd(U.kasaciA, D.A, { amount: 0, method: 'nakit', category: 'kira', description: '' }), 'tutar_gecersiz')
+  && hata(await gd(U.kasaciA, D.A, { amount: 100, method: 'nakit', category: 'tahsilat', description: '' }), 'tahsilat_gider_degil')
+  && hata(await gd(U.kasaciA, D.A, { amount: 100, method: 'cek', category: 'kira', description: '' }), 'odeme_yontemi_hatali')
+  && hata(await gd(U.kasaciA, D.A, { amount: 100, method: 'nakit', category: 'uydurma', description: '' }), 'gecersiz_bilgi'));
+const siliK = await cagir(U.kasaciA, 'kasa_kaydi_sil', '$1::uuid', gdj?.id);
+o.sonuc('elle girilen gider silinir', !siliK.hata && (await o.q(`select count(*)::int as n from kasa_hareketleri where id = $1`, [gdj?.id]))[0].n === 0, JSON.stringify(siliK));
+const bagliOdeme = (await o.q(`select id from kasa_hareketleri where cari_hareket_id is not null limit 1`))[0]?.id;
+o.sonuc('müşteri ödemesine bağlı kasa kaydı silinmez → kasa_kaydi_bagli:odeme', hata(await cagir(U.sahipA, 'kasa_kaydi_sil', '$1::uuid', bagliOdeme), 'kasa_kaydi_bagli:odeme'));
+const bagliStok = (await o.q(`select id from kasa_hareketleri where stok_hareketi_id = $1`, [al2j?.id]))[0]?.id;
+const bagliParcaci = (await o.q(`select id from kasa_hareketleri where parcaci_hareketi_id is not null and dukkan_id = $1 limit 1`, [D.A]))[0]?.id;
+o.sonuc('parça alımı ve parçacı ödemesine bağlı kasa kaydı silinmez → kasa_kaydi_bagli',
+  hata(await cagir(U.sahipA, 'kasa_kaydi_sil', '$1::uuid', bagliStok), 'kasa_kaydi_bagli($|[^:])')
+  && hata(await cagir(U.sahipA, 'kasa_kaydi_sil', '$1::uuid', bagliParcaci), 'kasa_kaydi_bagli'));
+o.sonuc('olmayan kasa kaydı → kasa_kaydi_bulunamadi', hata(await cagir(U.sahipA, 'kasa_kaydi_sil', '$1::uuid', '00000000-0000-0000-0000-00000000ffff'), 'kasa_kaydi_bulunamadi'));
+o.sonuc('kasa_gunu deletable: bağlı kaydı olmayan kayıt silinebilir, bağlı olan değil', g26?.entries?.find((x) => x.entry.id === k2330)?.deletable === true
+  && sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, (await o.q(`select istanbul_gunu(tarih)::text as g from kasa_hareketleri where id = $1`, [bagliStok]))[0].g))
+       ?.entries?.find((x) => x.entry.id === bagliStok)?.deletable === false);
+
+// Gün sonu: beklenen nakit SQL'de hesaplanır
+const d1 = '2019-05-05', d2 = '2019-05-06', d3 = '2019-05-07', d4 = '2019-05-08';
+await kasaGiris(D.A, 'giris', 10000, 'nakit', '2019-05-05T08:00:00Z');
+await kasaGiris(D.A, 'cikis', 3000, 'nakit', '2019-05-05T09:00:00Z');
+await kasaGiris(D.A, 'giris', 5000, 'kart', '2019-05-05T10:00:00Z');
+const gunSonu = (k, dukkan, gun, sayilan, not = '', yeniden = true) =>
+  cagir(k, 'gun_sonu_kapat', '$1::uuid, $2::date, $3::bigint, $4, $5::boolean', dukkan, gun, sayilan, not, yeniden);
+const kd = (g) => sj(g);
+o.sonuc('kasa_gunu beklenen nakit = nakit giriş − nakit çıkış (kart sayılmaz)', sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d1))?.expectedCash === 7000);
+const c1 = await gunSonu(U.kasaciA, D.A, d1, 6500, ' kısa ');
+const c1j = kd(c1);
+o.sonuc('gun_sonu_kapat beklenen nakdi kendisi hesaplar (10000 − 3000 = 7000)', !c1.hata && c1j?.expectedCash === 7000 && c1j.countedCash === 6500 && c1j.difference === -500 && c1j.date === d1 && c1j.note === 'kısa', JSON.stringify(c1));
+o.sonuc('gun_kapali_mi', (await cagir(U.sahipA, 'gun_kapali_mi', '$1::uuid, $2::date', D.A, d1)).rows[0].s === true
+  && (await cagir(U.sahipA, 'gun_kapali_mi', '$1::uuid, $2::date', D.A, d2)).rows[0].s === false);
+o.sonuc('kasa_gunu dayClose döner', sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d1))?.dayClose?.countedCash === 6500
+  && sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d2))?.dayClose === null);
+// Önceki kapanış devreder; kapatılmamış gün kaybolmaz
+await kasaGiris(D.A, 'giris', 500, 'nakit', '2019-05-06T08:00:00Z');
+o.sonuc('önceki gün kapalıysa sayılan nakit devreder (6500 + 500)', sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d2))?.expectedCash === 7000);
+await gunSonu(U.sahipA, D.A, d2, 7000);
+await kasaGiris(D.A, 'giris', 100, 'nakit', '2019-05-07T08:00:00Z'); // 7'si kapatılmadı
+await kasaGiris(D.A, 'cikis', 50, 'nakit', '2019-05-08T08:00:00Z');
+o.sonuc('kapatılmayan günün hareketleri kaybolmaz (7000 + 100 − 50)', sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d4))?.expectedCash === 7050);
+o.sonuc('kapatılmamış gün için önceki kapanış (7000) + o günün hareketi', sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d3))?.expectedCash === 7100);
+// Yeniden kapanış
+const c1b = await gunSonu(U.sahipA, D.A, d1, 7000, 'tam');
+o.sonuc('aynı gün yeniden kapatılırsa üzerine yazılır (tek kayıt)', !c1b.hata && kd(c1b).countedCash === 7000 && kd(c1b).difference === 0 && kd(c1b).id === c1j.id
+  && (await o.q(`select count(*)::int as n from gun_sonlari where dukkan_id = $1 and gun = $2`, [D.A, d1]))[0].n === 1, JSON.stringify(c1b));
+o.sonuc('p_yeniden false iken kapalı güne kapanış → gun_kapali', hata(await gunSonu(U.sahipA, D.A, d1, 1, '', false), 'gun_kapali'));
+o.sonuc('gun_sonu_kapat doğrulama', hata(await gunSonu(U.sahipA, D.A, d3, -1), 'sayilan_gecersiz'));
+const kg = sj(await cagir(U.sahipA, 'kasa_gunu', '$1::uuid, $2::date', D.A, d1));
+const alacakBeklenen = Number((await o.q(`select coalesce(sum(b), 0) as t from (select sum(case when tur = 'borc' then tutar else -tutar end) as b from cari_hareketler where dukkan_id = $1 group by musteri_id) x where b > 0`, [D.A]))[0].t);
+const borcBeklenen = Number((await o.q(`select coalesce(sum(b), 0) as t from (select sum(case when tur = 'borc' then tutar else -tutar end) as b from parcaci_hareketleri where dukkan_id = $1 group by parcaci_id) x where b > 0`, [D.A]))[0].t);
+o.sonuc('kasa_gunu özet alanları', kg?.receivables === alacakBeklenen && kg.supplierDebt === borcBeklenen && borcBeklenen >= 50000 && typeof kg.criticalStock === 'number', JSON.stringify([kg?.receivables, alacakBeklenen, kg?.supplierDebt, kg?.criticalStock]));
+// Yardımcılar ve anon
+o.sonuc('beklenen_nakit istemciden çağrılamaz', !!(await o.olarak(U.sahipA, `select beklenen_nakit($1, '2019-05-05')`, [D.A])).hata);
+for (const [ad, sql, p] of [
+  ['stok_listele', `select stok_listele($1::uuid, '')`, [D.A]],
+  ['stok_alisi', `select stok_alisi('{}'::jsonb)`, []],
+  ['parcaci_odeme', `select parcaci_odeme($1::uuid, 100, 'nakit', null)`, [parA]],
+  ['kasa_gunu', `select kasa_gunu($1::uuid, '2019-05-05')`, [D.A]],
+  ['gun_sonu_kapat', `select gun_sonu_kapat($1::uuid, '2019-05-05', 1, '')`, [D.A]],
+  ['kasa_kaydi_sil', `select kasa_kaydi_sil($1::uuid)`, [k2330]],
+]) o.sonuc(`anon ${ad} çağıramaz`, !!(await o.anon(sql, p)).hata);
+o.sonuc('müşteri hesabı stok_listele / kasa_gunu çağıramaz', hata(await cagir(U.m1, 'stok_listele', `$1::uuid, ''`, D.A), 'yetki_yok')
+  && hata(await cagir(U.m1, 'kasa_gunu', '$1::uuid, $2::date', D.A, '2019-05-05'), 'yetki_yok'));
+
 // ---------- Pasif abonelik ----------
 await o.q(`update dukkanlar set abonelik_durumu = 'pasif' where id = $1`, [D.B]);
 o.sonuc('pasif dükkânda araç oluşturma → abonelik_pasif',
   hata(await cagir(U.sahipB, 'arac_olustur', '$1::uuid, $2::jsonb', D.B,
     JSON.stringify({ plate: '34ZZ900', brand: 'X', model: 'Y', owner: { create: { name: 'Q', phone: '905550000130', whatsappConsent: true } } })), 'abonelik_pasif'));
 o.sonuc('pasif dükkânda iş emri açılamaz → abonelik_pasif', hata(await ieAc(U.sahipB, AB, 'X'), 'abonelik_pasif'));
+o.sonuc('pasif dükkânda stok kartı ve parçacı yazılamaz → abonelik_pasif', hata(await sk(U.sahipB, D.B, kart), 'abonelik_pasif')
+  && hata(await pk(U.sahipB, D.B, { name: 'X', phone: '', note: '' }), 'abonelik_pasif')
+  && hata(await cagir(U.sahipB, 'gider_ekle', '$1::uuid, $2::jsonb', D.B, JSON.stringify({ amount: 100, method: 'nakit', category: 'kira', description: '' })), 'abonelik_pasif'));
 o.sonuc('pasif dükkânda okuma çalışır', !(await cagir(U.sahipB, 'araclari_listele', '$1::uuid', D.B)).hata);
 
 o.bitir();

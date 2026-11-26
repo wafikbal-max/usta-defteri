@@ -4,7 +4,9 @@
  * Supabase'de sunucu aynı kuralları ayrıca denetler (ikinci kapı).
  */
 import type { PaymentMethod } from '../../domain/types';
-import { RepoError, type ItemPatch, type NewItemInput } from '../types';
+import { UNIT_LABELS } from '../../domain/types';
+import { normalizePhone } from '../../lib/phone';
+import { RepoError, type ItemPatch, type NewItemInput, type StockItemInput, type SupplierInput } from '../types';
 
 /** Tutar doğrulaması: kuruş, tam sayı, sıfırdan büyük (`sifirOlur` ile sıfır da olur) */
 export function tutariDogrula(tutar: number, ne = 'Tutar', sifirOlur = false): void {
@@ -46,4 +48,33 @@ export function kalemGirdisiniDogrula(i: NewItemInput | ItemPatch): void {
     if (i.purchasePrice === undefined) throw new RepoError('Alış fiyatını yazın.');
     if (odeme.mode === 'borc' && !i.supplierId) throw new RepoError('Borçlanmak için parçacı seçin.');
   }
+}
+
+/** Stok kartı girdisi: ad zorunlu, fiyatlar tam sayı kuruş, minimum miktar eksi olamaz, birim bilinen bir birim. Kırpılmış girdi döner. */
+export function stokKartiniDogrula(input: StockItemInput): StockItemInput {
+  const name = input.name.trim();
+  if (!name) throw new RepoError('Parça adını yazın.');
+  tutariDogrula(input.purchasePrice, 'Alış fiyatı', true);
+  tutariDogrula(input.salePrice, 'Satış fiyatı', true);
+  if (!(input.minQty >= 0)) throw new RepoError('Minimum miktar hatalı.');
+  if (!(input.unit in UNIT_LABELS)) throw new RepoError('Birim hatalı.');
+  return {
+    ...input,
+    name,
+    brand: input.brand.trim(),
+    partCode: input.partCode?.trim() || undefined,
+  };
+}
+
+/** Parçacı girdisi: ad zorunlu, telefon boş ya da geçerli. Kırpılmış ve telefonu normalleştirilmiş girdi döner. */
+export function parcaciyiDogrula(input: SupplierInput): SupplierInput {
+  const name = input.name.trim();
+  if (!name) throw new RepoError('Parçacı adını yazın.');
+  let phone = '';
+  if (input.phone.trim()) {
+    const p = normalizePhone(input.phone);
+    if (!p) throw new RepoError('Telefon numarası hatalı. Örnek: 0532 000 00 01');
+    phone = p;
+  }
+  return { name, phone, note: input.note.trim() };
 }

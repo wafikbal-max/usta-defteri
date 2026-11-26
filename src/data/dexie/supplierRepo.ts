@@ -5,8 +5,8 @@
 import { customerBalance } from '../../domain/ledger';
 import type { CashEntry, ID, Kurus, Supplier, SupplierEntry, WorkOrderItem } from '../../domain/types';
 import { nowISO } from '../../lib/id';
-import { normalizePhone } from '../../lib/phone';
-import { RepoError, type PurchasePayment, type Repo, type SupplierInput } from '../types';
+import { parcaciyiDogrula } from '../ortak/dogrulama';
+import { RepoError, type PurchasePayment, type Repo } from '../types';
 import { assertAmount, type Ctx } from './context';
 
 /** Parçacı borcu = borçlar − ödemeler (müşteri carisiyle aynı hesap) */
@@ -80,18 +80,6 @@ export async function updateItemPurchase(ctx: Ctx, item: WorkOrderItem) {
   if (cash) await db.cashEntries.update(cash.id, { amount, updatedAt: at });
 }
 
-function validateSupplier(input: SupplierInput): SupplierInput {
-  const name = input.name.trim();
-  if (!name) throw new RepoError('Parçacı adını yazın.');
-  let phone = '';
-  if (input.phone.trim()) {
-    const p = normalizePhone(input.phone);
-    if (!p) throw new RepoError('Telefon numarası hatalı. Örnek: 0532 000 00 01');
-    phone = p;
-  }
-  return { name, phone, note: input.note.trim() };
-}
-
 export function supplierRepo(ctx: Ctx): Pick<Repo, 'listSuppliers' | 'getSupplierDetail' | 'saveSupplier' | 'paySupplier'> {
   const { db, write, rw, ensureShop, base, mustGet } = ctx;
 
@@ -123,7 +111,7 @@ export function supplierRepo(ctx: Ctx): Pick<Repo, 'listSuppliers' | 'getSupplie
 
     saveSupplier: (input, supplierId) =>
       write(async () => {
-        const data = validateSupplier(input);
+        const data = parcaciyiDogrula(input);
         if (supplierId) {
           const current = await mustGet(db.suppliers.get(supplierId), 'Parçacı');
           const next: Supplier = { ...current, ...data, updatedAt: nowISO() };

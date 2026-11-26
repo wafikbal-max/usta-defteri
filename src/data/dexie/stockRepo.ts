@@ -3,9 +3,9 @@
  */
 import { reconcileItemStock, roundQty, stockLevel, stockQty, stockQtyMap, type StockTarget } from '../../domain/stock';
 import type { ID, StockItem, StockMovement, WorkOrderItem } from '../../domain/types';
-import { UNIT_LABELS } from '../../domain/types';
 import { nowISO } from '../../lib/id';
-import { RepoError, type Repo, type StockItemInput, type StockSummary } from '../types';
+import { stokKartiniDogrula } from '../ortak/dogrulama';
+import { RepoError, type Repo, type StockSummary } from '../types';
 import { assertAmount, type Ctx } from './context';
 import { recordPurchase } from './supplierRepo';
 
@@ -45,21 +45,6 @@ export async function syncItemStock(ctx: Ctx, item: WorkOrderItem, target: Stock
       note: p.reason === 'iade' ? 'İş emrinden stoğa geri döndü' : undefined,
     });
   }
-}
-
-function validateStockInput(input: StockItemInput): StockItemInput {
-  const name = input.name.trim();
-  if (!name) throw new RepoError('Parça adını yazın.');
-  assertAmount(input.purchasePrice, 'Alış fiyatı', true);
-  assertAmount(input.salePrice, 'Satış fiyatı', true);
-  if (!(input.minQty >= 0)) throw new RepoError('Minimum miktar hatalı.');
-  if (!(input.unit in UNIT_LABELS)) throw new RepoError('Birim hatalı.');
-  return {
-    ...input,
-    name,
-    brand: input.brand.trim(),
-    partCode: input.partCode?.trim() || undefined,
-  };
 }
 
 export function stockRepo(ctx: Ctx): Pick<
@@ -123,7 +108,7 @@ export function stockRepo(ctx: Ctx): Pick<
 
     saveStockItem: (input, stockItemId) =>
       write(async () => {
-        const data = validateStockInput(input);
+        const data = stokKartiniDogrula(input);
         if (stockItemId) {
           const current = await mustGet(db.stockItems.get(stockItemId), 'Stok kalemi');
           const next: StockItem = { ...current, ...data, active: data.active ?? current.active, updatedAt: nowISO() };

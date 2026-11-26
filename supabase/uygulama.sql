@@ -1047,3 +1047,415 @@ begin
     'customerId', r.musteri_id, 'templateKey', r.sablon_anahtari, 'text', r.metin)
     || jsonb_strip_nulls(jsonb_build_object('workOrderId', r.is_emri_id));
 end $$;
+
+-- =====================================================================
+-- Stok, parçacı ve kasa (Task 6)
+-- Kurallar Dexie repo ile aynı: src/data/dexie/stockRepo.ts, supplierRepo.ts, cashRepo.ts, src/domain/stock.ts, cash.ts
+-- Maliyet ve para tabloları (stok_maliyetleri, stok_hareketleri, parcaci_hareketleri, kasa_hareketleri, gun_sonlari)
+-- yalnız kasa yetkisi olana açıktır; bu fonksiyonlar security definer olduğu için yetkiyi kendileri denetler.
+-- =====================================================================
+
+-- Gün sınırı Europe/Istanbul: bir an hangi günün kasasına yazılır
+create or replace function istanbul_gunu(p_an timestamptz) returns date language sql stable as $$
+  select (p_an at time zone 'Europe/Istanbul')::date
+$$;
+
+create or replace function j_stok_karti(s stok_kartlari, p_alis bigint) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', s.id, 'shopId', s.dukkan_id, 'createdAt', iso(s.olusturma), 'updatedAt', iso(s.guncelleme),
+    'name', s.ad, 'brand', s.marka, 'unit', s.birim, 'purchasePrice', coalesce(p_alis, 0),
+    'salePrice', s.satis_fiyati, 'minQty', s.min_miktar, 'active', s.aktif)
+  || jsonb_strip_nulls(jsonb_build_object('partCode', s.parca_kodu))
+$$;
+
+create or replace function j_parcaci(p parcacilar) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', p.id, 'shopId', p.dukkan_id, 'createdAt', iso(p.olusturma), 'updatedAt', iso(p.olusturma),
+    'name', p.ad, 'phone', p.telefon, 'note', p.not_metni)
+$$;
+
+create or replace function j_parcaci_hareketi(h parcaci_hareketleri) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', h.id, 'shopId', h.dukkan_id, 'createdAt', iso(h.tarih), 'updatedAt', iso(h.tarih),
+    'supplierId', h.parcaci_id, 'kind', h.tur, 'amount', h.tutar, 'date', iso(h.tarih))
+  || jsonb_strip_nulls(jsonb_build_object('method', h.yontem, 'note', h.not_metni,
+                                          'stockMovementId', h.stok_hareketi_id, 'workOrderItemId', h.kalem_id))
+$$;
+
+create or replace function j_kasa(k kasa_hareketleri) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', k.id, 'shopId', k.dukkan_id, 'createdAt', iso(k.tarih), 'updatedAt', iso(k.tarih),
+    'direction', k.yon, 'amount', k.tutar, 'method', k.yontem, 'category', k.kategori,
+    'description', k.aciklama, 'date', iso(k.tarih))
+  || jsonb_strip_nulls(jsonb_build_object(
+       'ledgerEntryId', k.cari_hareket_id, 'supplierEntryId', k.parcaci_hareketi_id, 'workOrderId', k.is_emri_id,
+       'workOrderItemId', k.kalem_id, 'stockMovementId', k.stok_hareketi_id))
+$$;
+
+create or replace function j_gun_sonu(g gun_sonlari) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', g.id, 'shopId', g.dukkan_id, 'createdAt', iso(g.kapanis), 'updatedAt', iso(g.kapanis),
+    'date', to_char(g.gun, 'YYYY-MM-DD'), 'expectedCash', g.beklenen_nakit, 'countedCash', g.sayilan_nakit,
+    'difference', g.fark, 'note', g.not_metni, 'closedAt', iso(g.kapanis))
+$$;
+
+-- İç yardımcı (yetkiyi çağıran denetler): gün sonunda kasada olması gereken NAKİT. src/domain/cash.ts expectedCash ile aynı:
+-- seçilen günden önceki en son kapanış varsa sayılan nakit + o günden sonraki günlerden seçilen günün sonuna kadar nakit hareketler;
+-- yoksa yalnız seçilen günün nakit hareketleri.
+create or replace function beklenen_nakit(p_dukkan uuid, p_gun date) returns bigint
+  language plpgsql stable security definer set search_path = public as $$
+declare v_once_gun date; v_once_nakit bigint;
+begin
+  select g.gun, g.sayilan_nakit into v_once_gun, v_once_nakit
+    from gun_sonlari g where g.dukkan_id = p_dukkan and g.gun < p_gun order by g.gun desc limit 1;
+  return coalesce(v_once_nakit, 0) + coalesce((
+    select sum(case when k.yon = 'giris' then k.tutar else -k.tutar end)::bigint
+      from kasa_hareketleri k
+     where k.dukkan_id = p_dukkan and k.yontem = 'nakit'
+       and case when v_once_gun is null then istanbul_gunu(k.tarih) = p_gun
+                else istanbul_gunu(k.tarih) > v_once_gun and istanbul_gunu(k.tarih) <= p_gun end), 0);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Stok
+-- ---------------------------------------------------------------------
+-- Kasa yetkisiz üye listeyi görür, alış fiyatı 0 gelir. Sıralama ve `level` istemcide (domain stockLevel).
+create or replace function stok_listele(p_dukkan uuid, p_arama text default '') returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare v_kasa boolean; v_q text := tr_kucuk(btrim(coalesce(p_arama, '')));
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  v_kasa := kasa_gorebilir_mi(p_dukkan);
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'item', j_stok_karti(s, case when v_kasa then m.alis_fiyati else 0 end),
+             'qty', coalesce(q.miktar, 0)) order by s.ad, s.id)
+      from stok_kartlari s
+      left join stok_maliyetleri m on m.stok_karti_id = s.id
+      left join lateral (select round(sum(h.degisim), 3) as miktar from stok_hareketleri h where h.stok_karti_id = s.id) q on true
+     where s.dukkan_id = p_dukkan
+       and (v_q = '' or position(v_q in tr_kucuk(s.ad)) > 0 or position(v_q in tr_kucuk(s.marka)) > 0
+            or position(v_q in tr_kucuk(coalesce(s.parca_kodu, ''))) > 0)), '[]'::jsonb);
+end $$;
+
+-- Hareket geçmişi (birim maliyet içerir) yalnız kasa yetkisi olana; yetkisizde boş gelir.
+create or replace function stok_detay(p_stok uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare s stok_kartlari; v_kasa boolean;
+begin
+  select * into s from stok_kartlari where id = p_stok;
+  if s.id is null then return null; end if;
+  if not dukkan_uyesi_mi(s.dukkan_id) then raise exception 'yetki_yok'; end if;
+  v_kasa := kasa_gorebilir_mi(s.dukkan_id);
+  return jsonb_build_object(
+    'item', j_stok_karti(s, case when v_kasa then (select m.alis_fiyati from stok_maliyetleri m where m.stok_karti_id = s.id) else 0 end),
+    'qty', coalesce((select round(sum(h.degisim), 3) from stok_hareketleri h where h.stok_karti_id = s.id), 0),
+    'movements', case when v_kasa then
+      coalesce((select jsonb_agg(jsonb_build_object('movement', j_stok_hareketi(h)) || jsonb_strip_nulls(jsonb_build_object(
+                  'workOrderNo', w.no, 'plate', a.plaka, 'supplierName', p.ad))
+                order by h.tarih desc, h.id)
+                  from stok_hareketleri h
+                  left join is_emirleri w on w.id = h.is_emri_id
+                  left join araclar a on a.id = w.arac_id
+                  left join parcacilar p on p.id = h.parcaci_id
+                 where h.stok_karti_id = s.id), '[]'::jsonb)
+      else '[]'::jsonb end);
+end $$;
+
+-- Kart oluşturur (p_id null) ya da düzeltir. Alış fiyatı stok_maliyetleri'ne yazılır; kasa yetkisiz üye 0 dışında fiyat gönderemez.
+create or replace function stok_karti_kaydet(p_dukkan uuid, p_bilgi jsonb, p_id uuid default null) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare s stok_kartlari; v_kasa boolean; v_ad text := btrim(coalesce(p_bilgi->>'name', ''));
+        v_alis numeric; v_satis numeric; v_min numeric; v_birim text := p_bilgi->>'unit';
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(p_dukkan) then raise exception 'abonelik_pasif'; end if;
+  v_kasa := kasa_gorebilir_mi(p_dukkan);
+  if v_ad = '' then raise exception 'parca_adi_gerekli'; end if;
+  if jsonb_typeof(p_bilgi->'purchasePrice') is distinct from 'number' then raise exception 'alis_fiyati_gecersiz'; end if;
+  v_alis := (p_bilgi->>'purchasePrice')::numeric;
+  if v_alis < 0 or v_alis <> trunc(v_alis) then raise exception 'alis_fiyati_gecersiz'; end if;
+  if jsonb_typeof(p_bilgi->'salePrice') is distinct from 'number' then raise exception 'satis_fiyati_gecersiz'; end if;
+  v_satis := (p_bilgi->>'salePrice')::numeric;
+  if v_satis < 0 or v_satis <> trunc(v_satis) then raise exception 'satis_fiyati_gecersiz'; end if;
+  if jsonb_typeof(p_bilgi->'minQty') is distinct from 'number' then raise exception 'min_miktar_gecersiz'; end if;
+  v_min := (p_bilgi->>'minQty')::numeric;
+  if v_min < 0 then raise exception 'min_miktar_gecersiz'; end if;
+  if v_birim is null or v_birim not in ('adet', 'litre', 'takim', 'metre') then raise exception 'birim_gecersiz'; end if;
+  if not v_kasa and v_alis <> 0 then raise exception 'kasa_yetkisi_yok'; end if;
+
+  if p_id is not null then
+    select * into s from stok_kartlari where id = p_id and dukkan_id = p_dukkan for update;
+    if s.id is null then raise exception 'stok_karti_bulunamadi'; end if;
+    update stok_kartlari set ad = v_ad, parca_kodu = nullif(btrim(coalesce(p_bilgi->>'partCode', '')), ''),
+           marka = btrim(coalesce(p_bilgi->>'brand', '')), birim = v_birim, satis_fiyati = v_satis::bigint,
+           min_miktar = v_min, aktif = coalesce((p_bilgi->>'active')::boolean, aktif), guncelleme = now()
+     where id = s.id returning * into s;
+    if v_kasa then
+      insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values (s.id, s.dukkan_id, v_alis::bigint)
+        on conflict (stok_karti_id) do update set alis_fiyati = excluded.alis_fiyati;
+    end if;
+  else
+    insert into stok_kartlari (dukkan_id, ad, parca_kodu, marka, birim, satis_fiyati, min_miktar, aktif)
+      values (p_dukkan, v_ad, nullif(btrim(coalesce(p_bilgi->>'partCode', '')), ''), btrim(coalesce(p_bilgi->>'brand', '')),
+              v_birim, v_satis::bigint, v_min, coalesce((p_bilgi->>'active')::boolean, true))
+      returning * into s;
+    insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values (s.id, s.dukkan_id, v_alis::bigint);
+  end if;
+  return j_stok_karti(s, case when v_kasa then (select m.alis_fiyati from stok_maliyetleri m where m.stok_karti_id = s.id) else 0 end);
+end $$;
+
+-- Stok girişi + (tutar > 0 ise) kasa çıkışı ya da parçacı borcu; kartın alış fiyatı güncellenir. Kasa yetkisi ister.
+-- p_bilgi: {stockItemId, qty, unitCost, supplierId?, payment: {mode: 'kasa', method} | {mode: 'borc'}, date?}
+create or replace function stok_alisi(p_bilgi jsonb) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare s stok_kartlari; v_dukkan uuid; v_adet numeric; v_birim numeric; v_parcaci uuid := nullif(p_bilgi->>'supplierId', '')::uuid;
+        v_odeme jsonb := p_bilgi->'payment'; v_an timestamptz; v_tutar bigint; v_aciklama text; h stok_hareketleri;
+begin
+  select * into s from stok_kartlari where id = (p_bilgi->>'stockItemId')::uuid for update;
+  if s.id is null then raise exception 'stok_karti_bulunamadi'; end if;
+  v_dukkan := s.dukkan_id;
+  if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(v_dukkan) then raise exception 'abonelik_pasif'; end if;
+  if not kasa_gorebilir_mi(v_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  if jsonb_typeof(p_bilgi->'qty') is distinct from 'number' or (p_bilgi->>'qty')::numeric <= 0 then raise exception 'adet_gecersiz'; end if;
+  v_adet := round((p_bilgi->>'qty')::numeric, 3);
+  if v_adet <= 0 then raise exception 'adet_gecersiz'; end if;
+  if jsonb_typeof(p_bilgi->'unitCost') is distinct from 'number' then raise exception 'maliyet_gecersiz'; end if;
+  v_birim := (p_bilgi->>'unitCost')::numeric;
+  if v_birim < 0 or v_birim <> trunc(v_birim) then raise exception 'maliyet_gecersiz'; end if;
+  if v_parcaci is not null and not exists (select 1 from parcacilar where id = v_parcaci and dukkan_id = v_dukkan) then
+    raise exception 'parcaci_bulunamadi';
+  end if;
+  v_an := coalesce((p_bilgi->>'date')::timestamptz, now());
+  v_tutar := round(v_adet * v_birim);
+  if v_tutar > 0 then
+    if jsonb_typeof(v_odeme) is distinct from 'object' then raise exception 'gecersiz_bilgi'; end if;
+    if v_odeme->>'mode' = 'borc' then
+      if v_parcaci is null then raise exception 'parcaci_gerekli'; end if;
+    elsif v_odeme->>'mode' = 'kasa' then
+      if coalesce(v_odeme->>'method', '') not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
+    else
+      raise exception 'gecersiz_bilgi';
+    end if;
+  end if;
+
+  insert into stok_hareketleri (dukkan_id, stok_karti_id, degisim, neden, birim_maliyet, parcaci_id, tarih)
+    values (v_dukkan, s.id, v_adet, 'alis', v_birim::bigint, v_parcaci, v_an) returning * into h;
+  -- Son alış fiyatı kartta güncellenir; bundan sonraki kullanımlar bu maliyetle yazılır
+  insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values (s.id, v_dukkan, v_birim::bigint)
+    on conflict (stok_karti_id) do update set alis_fiyati = excluded.alis_fiyati;
+  update stok_kartlari set guncelleme = now() where id = s.id;
+
+  if v_tutar > 0 then
+    v_aciklama := 'Stok alışı: ' || s.ad || ' × ' || replace(trim_scale(v_adet)::text, '.', ',');
+    if v_odeme->>'mode' = 'borc' then
+      insert into parcaci_hareketleri (dukkan_id, parcaci_id, tur, tutar, tarih, not_metni, stok_hareketi_id)
+        values (v_dukkan, v_parcaci, 'borc', v_tutar, v_an, v_aciklama, h.id);
+    else
+      insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, aciklama, tarih, stok_hareketi_id)
+        values (v_dukkan, 'cikis', v_tutar, v_odeme->>'method', 'parca_alis', v_aciklama, v_an, h.id);
+    end if;
+  end if;
+  return j_stok_hareketi(h);
+end $$;
+
+-- Sayım düzeltmesi: miktarı verilen değere getiren hareket (fark 0 ise kayıt yok). Üye yapabilir (kalem hareketleri gibi).
+create or replace function stok_sayim(p_stok uuid, p_sayilan numeric, p_not text default '') returns void
+  language plpgsql security definer set search_path = public as $$
+declare s stok_kartlari; v_mevcut numeric; v_fark numeric;
+begin
+  select * into s from stok_kartlari where id = p_stok for update;
+  if s.id is null then raise exception 'stok_karti_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(s.dukkan_id) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(s.dukkan_id) then raise exception 'abonelik_pasif'; end if;
+  if p_sayilan is null or p_sayilan = 'NaN'::numeric then raise exception 'miktar_hatali'; end if;
+  select coalesce(round(sum(degisim), 3), 0) into v_mevcut from stok_hareketleri where stok_karti_id = s.id;
+  v_fark := round(p_sayilan - v_mevcut, 3);
+  if v_fark = 0 then return; end if;
+  insert into stok_hareketleri (dukkan_id, stok_karti_id, degisim, neden, birim_maliyet, not_metni)
+    values (s.dukkan_id, s.id, v_fark, 'duzeltme', coalesce((select alis_fiyati from stok_maliyetleri where stok_karti_id = s.id), 0),
+            coalesce(nullif(btrim(coalesce(p_not, '')), ''), 'Sayım düzeltmesi'));
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Parçacılar
+-- ---------------------------------------------------------------------
+-- Parçacı kartları üyelere açık; borç bakiyesi (parcaci_hareketleri) yalnız kasa yetkisi olana, yetkisizde 0 gelir.
+create or replace function parcacilari_listele(p_dukkan uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare v_kasa boolean;
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  v_kasa := kasa_gorebilir_mi(p_dukkan);
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'supplier', j_parcaci(p),
+             'balance', case when v_kasa then coalesce((select sum(case when h.tur = 'borc' then h.tutar else -h.tutar end)
+                                                          from parcaci_hareketleri h where h.parcaci_id = p.id), 0)::bigint
+                             else 0 end) order by p.ad, p.id)
+      from parcacilar p where p.dukkan_id = p_dukkan), '[]'::jsonb);
+end $$;
+
+-- Hareketler tamamen para bilgisi: kasa yetkisi ister. Etiket metni istemcide (Dexie ile aynı).
+create or replace function parcaci_detay(p_parcaci uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare p parcacilar;
+begin
+  select * into p from parcacilar where id = p_parcaci;
+  if p.id is null then return null; end if;
+  if not dukkan_uyesi_mi(p.dukkan_id) then raise exception 'yetki_yok'; end if;
+  if not kasa_gorebilir_mi(p.dukkan_id) then raise exception 'kasa_yetkisi_yok'; end if;
+  return jsonb_build_object(
+    'supplier', j_parcaci(p),
+    'balance', coalesce((select sum(case when h.tur = 'borc' then h.tutar else -h.tutar end)
+                           from parcaci_hareketleri h where h.parcaci_id = p.id), 0)::bigint,
+    'entries', coalesce((select jsonb_agg(j_parcaci_hareketi(h) order by h.tarih desc, h.id)
+                           from parcaci_hareketleri h where h.parcaci_id = p.id), '[]'::jsonb));
+end $$;
+
+create or replace function parcaci_kaydet(p_dukkan uuid, p_bilgi jsonb, p_id uuid default null) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare p parcacilar; v_ad text := btrim(coalesce(p_bilgi->>'name', '')); v_telefon text := btrim(coalesce(p_bilgi->>'phone', ''));
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(p_dukkan) then raise exception 'abonelik_pasif'; end if;
+  if v_ad = '' then raise exception 'parcaci_adi_gerekli'; end if;
+  if v_telefon <> '' and v_telefon !~ '^90[0-9]{10}$' then raise exception 'telefon_gecersiz'; end if;
+  if p_id is not null then
+    select * into p from parcacilar where id = p_id and dukkan_id = p_dukkan for update;
+    if p.id is null then raise exception 'parcaci_bulunamadi'; end if;
+    update parcacilar set ad = v_ad, telefon = v_telefon, not_metni = btrim(coalesce(p_bilgi->>'note', ''))
+     where id = p.id returning * into p;
+  else
+    insert into parcacilar (dukkan_id, ad, telefon, not_metni)
+      values (p_dukkan, v_ad, v_telefon, btrim(coalesce(p_bilgi->>'note', ''))) returning * into p;
+  end if;
+  return j_parcaci(p);
+end $$;
+
+-- Parçacıya ödeme: parçacı hareketi (ödeme) + aynı yöntemle kasa çıkışı, tek işlem. Kasa yetkisi ister.
+create or replace function parcaci_odeme(p_parcaci uuid, p_tutar bigint, p_yontem text, p_tarih timestamptz default null) returns void
+  language plpgsql security definer set search_path = public as $$
+declare p parcacilar; v_hareket uuid; v_an timestamptz := coalesce(p_tarih, now());
+begin
+  select * into p from parcacilar where id = p_parcaci;
+  if p.id is null then raise exception 'parcaci_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(p.dukkan_id) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(p.dukkan_id) then raise exception 'abonelik_pasif'; end if;
+  if not kasa_gorebilir_mi(p.dukkan_id) then raise exception 'kasa_yetkisi_yok'; end if;
+  if coalesce(p_tutar, 0) <= 0 then raise exception 'tutar_gecersiz'; end if;
+  if p_yontem is null or p_yontem not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
+  insert into parcaci_hareketleri (dukkan_id, parcaci_id, tur, tutar, yontem, tarih, not_metni)
+    values (p.dukkan_id, p.id, 'odeme', p_tutar, p_yontem, v_an, 'Ödeme') returning id into v_hareket;
+  insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, aciklama, tarih, parcaci_hareketi_id)
+    values (p.dukkan_id, 'cikis', p_tutar, p_yontem, 'parcaci_odeme', p.ad, v_an, v_hareket);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Kasa
+-- ---------------------------------------------------------------------
+-- Gün p_gun'ün İstanbul saatine göre 00:00-24:00 aralığı. `summary` istemcide (domain summarizeEntries);
+-- beklenen nakit burada (gun_sonu_kapat ile aynı hesap).
+create or replace function kasa_gunu(p_dukkan uuid, p_gun date) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  if p_gun is null then raise exception 'tarih_gecersiz'; end if;
+  return jsonb_build_object(
+    'entries', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'entry', j_kasa(k),
+               'deletable', (k.cari_hareket_id is null and k.parcaci_hareketi_id is null and k.kalem_id is null and k.stok_hareketi_id is null))
+             || jsonb_strip_nulls(jsonb_build_object('workOrderNo', w.no)) order by k.tarih, k.id)
+        from kasa_hareketleri k left join is_emirleri w on w.id = k.is_emri_id
+       where k.dukkan_id = p_dukkan and istanbul_gunu(k.tarih) = p_gun), '[]'::jsonb),
+    'dayClose', (select j_gun_sonu(g) from gun_sonlari g where g.dukkan_id = p_dukkan and g.gun = p_gun),
+    'expectedCash', beklenen_nakit(p_dukkan, p_gun),
+    'receivables', coalesce((select sum(x.b) from (select sum(case when c.tur = 'borc' then c.tutar else -c.tutar end) as b
+                                                     from cari_hareketler c where c.dukkan_id = p_dukkan group by c.musteri_id) x
+                              where x.b > 0), 0)::bigint,
+    'supplierDebt', coalesce((select sum(x.b) from (select sum(case when h.tur = 'borc' then h.tutar else -h.tutar end) as b
+                                                      from parcaci_hareketleri h where h.dukkan_id = p_dukkan group by h.parcaci_id) x
+                               where x.b > 0), 0)::bigint,
+    -- Azalan (miktar < minimum) ve eksideki aktif kalemler (domain stockLevel ile aynı)
+    'criticalStock', (select count(*)::int from (
+                        select s.min_miktar, coalesce((select round(sum(h.degisim), 3) from stok_hareketleri h where h.stok_karti_id = s.id), 0) as q
+                          from stok_kartlari s where s.dukkan_id = p_dukkan and s.aktif) y
+                       where y.q < 0 or y.q < y.min_miktar));
+end $$;
+
+-- Elle gider: kasa çıkışı. Tahsilat müşteriden ödeme alınarak girilir. Kasa yetkisi ister.
+-- p_bilgi: {amount, method, category, description, date?}
+create or replace function gider_ekle(p_dukkan uuid, p_bilgi jsonb) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare k kasa_hareketleri; v_tutar numeric; v_kategori text := p_bilgi->>'category';
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(p_dukkan) then raise exception 'abonelik_pasif'; end if;
+  if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  if jsonb_typeof(p_bilgi->'amount') is distinct from 'number' then raise exception 'tutar_gecersiz'; end if;
+  v_tutar := (p_bilgi->>'amount')::numeric;
+  if v_tutar <= 0 or v_tutar <> trunc(v_tutar) then raise exception 'tutar_gecersiz'; end if;
+  if v_kategori = 'tahsilat' then raise exception 'tahsilat_gider_degil'; end if;
+  if v_kategori is null or v_kategori not in ('parca_alis', 'parcaci_odeme', 'kira', 'fatura', 'personel', 'yemek_cay', 'diger') then
+    raise exception 'gecersiz_bilgi';
+  end if;
+  if coalesce(p_bilgi->>'method', '') not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
+  insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, aciklama, tarih)
+    values (p_dukkan, 'cikis', v_tutar::bigint, p_bilgi->>'method', v_kategori, btrim(coalesce(p_bilgi->>'description', '')),
+            coalesce((p_bilgi->>'date')::timestamptz, now()))
+    returning * into k;
+  return j_kasa(k);
+end $$;
+
+-- Yalnız elle girilmiş gider silinir. Müşteri ödemesine bağlı kayıt 'kasa_kaydi_bagli:odeme', parça alımına bağlı 'kasa_kaydi_bagli'.
+create or replace function kasa_kaydi_sil(p_kasa uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare k kasa_hareketleri;
+begin
+  select * into k from kasa_hareketleri where id = p_kasa for update;
+  if k.id is null then raise exception 'kasa_kaydi_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(k.dukkan_id) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(k.dukkan_id) then raise exception 'abonelik_pasif'; end if;
+  if not kasa_gorebilir_mi(k.dukkan_id) then raise exception 'kasa_yetkisi_yok'; end if;
+  if k.cari_hareket_id is not null then raise exception 'kasa_kaydi_bagli:odeme'; end if;
+  if k.parcaci_hareketi_id is not null or k.kalem_id is not null or k.stok_hareketi_id is not null then
+    raise exception 'kasa_kaydi_bagli';
+  end if;
+  delete from kasa_hareketleri where id = k.id;
+end $$;
+
+-- Gün sonu: beklenen nakit burada hesaplanır (istemciden alınmaz). Kapalı güne yeniden kapanışta
+-- p_yeniden true ise (varsayılan, Dexie ile aynı) üzerine yazılır, false ise 'gun_kapali'.
+create or replace function gun_sonu_kapat(p_dukkan uuid, p_gun date, p_sayilan bigint, p_not text default '',
+                                          p_yeniden boolean default true) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare g gun_sonlari; v_beklenen bigint;
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not dukkan_aktif_mi(p_dukkan) then raise exception 'abonelik_pasif'; end if;
+  if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  if p_gun is null then raise exception 'tarih_gecersiz'; end if;
+  if p_sayilan is null or p_sayilan < 0 then raise exception 'sayilan_gecersiz'; end if;
+  if not p_yeniden and exists (select 1 from gun_sonlari where dukkan_id = p_dukkan and gun = p_gun) then
+    raise exception 'gun_kapali';
+  end if;
+  v_beklenen := beklenen_nakit(p_dukkan, p_gun);
+  insert into gun_sonlari (dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, not_metni, kapanis)
+    values (p_dukkan, p_gun, v_beklenen, p_sayilan, p_sayilan - v_beklenen, btrim(coalesce(p_not, '')), now())
+    on conflict (dukkan_id, gun) do update
+      set beklenen_nakit = excluded.beklenen_nakit, sayilan_nakit = excluded.sayilan_nakit, fark = excluded.fark,
+          not_metni = excluded.not_metni, kapanis = excluded.kapanis
+    returning * into g;
+  return j_gun_sonu(g);
+end $$;
+
+create or replace function gun_kapali_mi(p_dukkan uuid, p_gun date) returns boolean
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  return exists (select 1 from gun_sonlari where dukkan_id = p_dukkan and gun = p_gun);
+end $$;

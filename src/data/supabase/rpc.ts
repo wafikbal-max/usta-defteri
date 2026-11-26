@@ -56,6 +56,23 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   odeme_yontemi_hatali: 'Ödeme yöntemi hatalı.',
   sablon_bulunamadi: 'Şablon bulunamadı.',
   mesaj_bos: 'Mesaj metni boş olamaz.',
+  // Stok, parçacı ve kasa (Dexie stockRepo.ts / supplierRepo.ts / cashRepo.ts / ortak/dogrulama.ts ile aynı metinler)
+  parca_adi_gerekli: 'Parça adını yazın.',
+  satis_fiyati_gecersiz: 'Satış fiyatı hatalı.',
+  min_miktar_gecersiz: 'Minimum miktar hatalı.',
+  birim_gecersiz: 'Birim hatalı.',
+  maliyet_gecersiz: 'Birim maliyet hatalı.',
+  miktar_hatali: 'Miktar hatalı.',
+  parcaci_adi_gerekli: 'Parçacı adını yazın.',
+  telefon_gecersiz: 'Telefon numarası hatalı. Örnek: 0532 000 00 01',
+  tahsilat_gider_degil: 'Tahsilat, müşteriden ödeme alınarak girilir.',
+  kasa_kaydi_bulunamadi: 'Kasa kaydı bulunamadı.',
+  // Sıra önemli: 'kasa_kaydi_bagli:odeme' (müşteri ödemesine bağlı) 'kasa_kaydi_bagli'dan (parça alımına bağlı) önce aranır
+  'kasa_kaydi_bagli:odeme': 'Bu kayıt bir müşteri ödemesine bağlı. Ödemeyi iş emrinden silin.',
+  kasa_kaydi_bagli: 'Bu kayıt bir parça alımına bağlı, buradan silinemez.',
+  tarih_gecersiz: 'Tarih hatalı.',
+  sayilan_gecersiz: 'Sayılan para hatalı.',
+  gun_kapali: 'Bu gün zaten kapatılmış.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';

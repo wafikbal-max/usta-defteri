@@ -18,6 +18,11 @@ export interface DaySummary {
 
 /** Bir günün kasa özeti */
 export function summarizeDay(entries: Entry[], key: string): DaySummary {
+  return summarizeEntries(entries.filter((e) => dayKey(e.date) === key));
+}
+
+/** Verilen hareketlerin özeti (gün süzmez: hareketler zaten o günündür, ör. sunucunun İstanbul gününe göre seçtikleri) */
+export function summarizeEntries(entries: Pick<CashEntry, 'direction' | 'amount' | 'method'>[]): DaySummary {
   const byMethod: DaySummary['byMethod'] = {
     nakit: { income: 0, expense: 0 },
     kart: { income: 0, expense: 0 },
@@ -26,7 +31,6 @@ export function summarizeDay(entries: Entry[], key: string): DaySummary {
   let income = 0;
   let expense = 0;
   for (const e of entries) {
-    if (dayKey(e.date) !== key) continue;
     if (e.direction === 'giris') {
       income += e.amount;
       byMethod[e.method].income += e.amount;

@@ -1,39 +1,17 @@
 /**
  * Repo'nun Supabase (RPC) uygulaması. Bölümler ayrı dosyalarda; burada birleştirilir.
- * Henüz yazılmamış bölümler `Henüz hazır değil.` hatası verir ve sonraki görevlerde dolar.
  */
 import { RepoError, type Repo } from '../types';
-import { aracMusteriBolumu, type AracMusteriBolumu } from './aracMusteri';
-import { cariMesajBolumu, type CariMesajBolumu } from './cariMesaj';
+import { aracMusteriBolumu } from './aracMusteri';
+import { cariMesajBolumu } from './cariMesaj';
 import type { Canlilik } from './canlilik';
-import { isEmriBolumu, type IsEmriBolumu } from './isEmri';
-import { kalemTeklifBolumu, type KalemTeklifBolumu } from './kalemTeklif';
+import { isEmriBolumu } from './isEmri';
+import { kalemTeklifBolumu } from './kalemTeklif';
 import type { RpcIstemcisi } from './rpc';
+import { stokKasaBolumu } from './stokKasa';
 
-const hazirDegil = async (): Promise<never> => {
-  throw new RepoError('Henüz hazır değil.');
-};
-
-type Bekleyen = Omit<Repo, keyof AracMusteriBolumu | keyof IsEmriBolumu | keyof KalemTeklifBolumu | keyof CariMesajBolumu | 'subscribe'>;
-
-const bekleyen: Bekleyen = {
-  listStock: hazirDegil,
-  getStockDetail: hazirDegil,
-  saveStockItem: hazirDegil,
-  addStockPurchase: hazirDegil,
-  adjustStock: hazirDegil,
-  listSuppliers: hazirDegil,
-  getSupplierDetail: hazirDegil,
-  saveSupplier: hazirDegil,
-  paySupplier: hazirDegil,
-  getCashDay: hazirDegil,
-  addExpense: hazirDegil,
-  deleteCashEntry: hazirDegil,
-  closeDay: hazirDegil,
-  isDayClosed: hazirDegil,
-  loadSeed: hazirDegil,
-  resetAll: hazirDegil,
-};
+/** Canlı veride örnek veri yüklenmez ve hiçbir şey toptan silinmez (yalnız cihaz içi demo veritabanında vardır) */
+const BAKIM_YOK = 'Canlı veride örnek veri yüklenemez ve silme yapılamaz.';
 
 export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik?: Canlilik): Repo {
   const dinleyiciler = new Set<() => void>();
@@ -58,6 +36,12 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
     ...isEmriBolumu(rpc, dukkanId, yaz),
     ...kalemTeklifBolumu(rpc, yaz),
     ...cariMesajBolumu(rpc, dukkanId, yaz),
-    ...bekleyen,
+    ...stokKasaBolumu(rpc, dukkanId, yaz),
+    async loadSeed() {
+      throw new RepoError(BAKIM_YOK);
+    },
+    async resetAll() {
+      throw new RepoError(BAKIM_YOK);
+    },
   };
 }

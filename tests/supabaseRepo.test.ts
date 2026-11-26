@@ -6,14 +6,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createSupabaseRepo } from '../src/data/supabase/supabaseRepo';
 import { RepoError } from '../src/data/types';
 import type { Repo } from '../src/data/types';
+import { expectedCash } from '../src/domain/cash';
 import { approvedTotals } from '../src/domain/money';
 import { consentFor } from '../src/domain/tracking';
-import type { StockItem } from '../src/domain/types';
+import { dayKey } from '../src/lib/date';
 import { ortamKur, pgliteRpc, yeniDukkanRepo, type Ortam } from './destek/pgliteRepo';
 import { aracMusteriSozlesmesi } from './sozlesme/aracMusteri';
 import { cariMesajSozlesmesi } from './sozlesme/cariMesaj';
 import { isEmriSozlesmesi } from './sozlesme/isEmri';
 import { kalemTeklifSozlesmesi } from './sozlesme/kalemTeklif';
+import { stokKasaSozlesmesi } from './sozlesme/stokKasa';
 import { takipSozlesmesi } from './sozlesme/takip';
 
 let ortam: Ortam;
@@ -41,17 +43,9 @@ describe('Supabase repo: araç ve müşteri', () => {
 });
 
 describe('Supabase repo: iş emri', () => {
-  isEmriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
-    atla: [
-      // getCashDay: Task 6 (Supabase karşılıkları aşağıda: ortam.q ile kasa kayıtları denetlenir)
-      'ödemesiz teslim: borç = onaylı toplam, kasa girişi yok',
-      'ödemeli teslim: borç + ödeme + nakit kasa girişi aynı anda yazılır',
-      'bekleyen teklif varken teslim reddedilir, hiçbir kayıt yazılmaz',
-      'sıfır tutarlı ödemeyle teslim reddedilir, hiçbir kayıt yazılmaz',
-    ],
-  });
+  isEmriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
 
-  // Atlanan sözleşme testlerinin Supabase karşılığı: kalemler yöneticiyle (ortam.q) doğrudan eklenir
+  // Sözleşmeye ek Supabase testleri: kalemler yöneticiyle (ortam.q) doğrudan eklenir, kayıtlar ortam.q ile denetlenir
   async function hazirla(secenek: { kasaGorur?: boolean } = {}) {
     const sahip = await yeniDukkanRepo(ortam);
     const arac = await sahip.repo.createVehicle({
@@ -303,28 +297,7 @@ describe('Supabase repo: kalem ve teklif', () => {
 });
 
 describe('Supabase repo: takip bağlantısı', () => {
-  /**
-   * saveStockItem Task 6'da yazılır. O zamana kadar sözleşmedeki stok kartını test yönetici olarak (ortam.q) ekler;
-   * kalem, teklif ve takip yolları gerçek RPC'lerden geçer. Task 6'da bu sarmalayıcı silinir.
-   */
-  async function takipRepo(): Promise<Repo> {
-    const { repo, dukkanId } = await yeniDukkanRepo(ortam);
-    const saveStockItem: Repo['saveStockItem'] = async (input) => {
-      const [k] = (await ortam.q(
-        `insert into stok_kartlari (dukkan_id, ad, marka, birim, satis_fiyati, min_miktar) values ($1, $2, $3, $4, $5, $6) returning id`,
-        [dukkanId, input.name, input.brand, input.unit, input.salePrice, input.minQty],
-      )) as { id: string }[];
-      await ortam.q(`insert into stok_maliyetleri (stok_karti_id, dukkan_id, alis_fiyati) values ($1, $2, $3)`, [
-        k.id,
-        dukkanId,
-        input.purchasePrice,
-      ]);
-      const at = new Date().toISOString();
-      const kart: StockItem = { ...input, id: k.id, shopId: dukkanId, active: true, createdAt: at, updatedAt: at };
-      return kart;
-    };
-    return { ...repo, saveStockItem };
-  }
+  const takipRepo = async (): Promise<Repo> => (await yeniDukkanRepo(ortam)).repo;
 
   takipSozlesmesi(takipRepo, {
     // Sözleşme sahte saat (vi.useFakeTimers) kullanır; Supabase'de süre sunucu saatiyle (now()) denetlenir.
@@ -361,15 +334,7 @@ describe('Supabase repo: takip bağlantısı', () => {
 });
 
 describe('Supabase repo: cari ve mesaj', () => {
-  cariMesajSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
-    // Dört test da stok, parçacı ya da getCashDay ister (Task 6). Karşılıkları aşağıda ve supabase/test/uygulama.test.mjs'de.
-    atla: [
-      'müşteri ödemesi kasaya aynı tutar ve yöntemle girer; ödeme silinince kasa girişi de silinir',
-      'borç kaydı ödeme gibi silinemez',
-      'parçacıya ödeme: parçacı borcu düşer, kasadan çıkar',
-      'elle girilen gider silinebilir',
-    ],
-  });
+  cariMesajSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
 
   /** Aynı dükkânda, kasa yetkisi seçilebilir çalışan */
   async function calisanEkle(dukkanId: string, kasaGorur: boolean) {
@@ -473,7 +438,7 @@ describe('Supabase repo: cari ve mesaj', () => {
   });
 });
 
-describe('Supabase repo: dükkân, bildirim ve eksik bölümler', () => {
+describe('Supabase repo: dükkân ve bildirim', () => {
   it('dükkân bilgisini okur ve günceller; yazma abonelere haber verir', async () => {
     const { repo } = await yeniDukkanRepo(ortam);
     let bildirim = 0;
@@ -506,8 +471,257 @@ describe('Supabase repo: dükkân, bildirim ve eksik bölümler', () => {
     await expect(repo.updateCustomer(detay.owner!.id, { phone: '12' })).rejects.toThrow('Telefon');
   });
 
-  it('henüz yazılmamış bölümler "Henüz hazır değil." der', async () => {
+  it('örnek veri yükleme ve toptan silme canlı veride reddedilir', async () => {
     const { repo } = await yeniDukkanRepo(ortam);
-    await expect(repo.listStock()).rejects.toThrow('Henüz hazır değil.');
+    await expect(repo.loadSeed()).rejects.toThrow('Canlı veride örnek veri yüklenemez ve silme yapılamaz.');
+    await expect(repo.resetAll()).rejects.toThrow(RepoError);
+  });
+});
+
+describe('Supabase repo: stok, parçacı ve kasa', () => {
+  stokKasaSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
+
+  async function calisanEkle(dukkanId: string, kasaGorur: boolean) {
+    const id = randomUUID();
+    await ortam.kullaniciEkle(id, `calisan-${id}@test.test`);
+    await ortam.q(`insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol, kasa_gorur) values ($1, $2, 'calisan', $3)`, [
+      dukkanId,
+      id,
+      kasaGorur,
+    ]);
+    return createSupabaseRepo(pgliteRpc(ortam, id), dukkanId);
+  }
+
+  const kart = { name: 'Yağ filtresi', brand: 'Mann', unit: 'adet' as const, purchasePrice: 18000, salePrice: 35000, minQty: 2 };
+  const bugun = () => dayKey();
+
+  it('kasa yetkisiz çalışan: kasa, parçacı hareketi ve alış kapalı; stok listesi alış fiyatsız; iş emri detayı çökmez', async () => {
+    const { repo: sahip, dukkanId } = await yeniDukkanRepo(ortam);
+    const calisan = await calisanEkle(dukkanId, false);
+    const filtre = await sahip.saveStockItem(kart);
+    const parcaci = await sahip.saveSupplier({ name: 'Başkent Oto', phone: '', note: '' });
+    await sahip.addStockPurchase({ stockItemId: filtre.id, qty: 3, unitCost: 18000, supplierId: parcaci.id, payment: { mode: 'borc' } });
+
+    await expect(calisan.getCashDay('2026-11-26')).rejects.toThrow(new RepoError('Kasa yetkiniz yok.'));
+    await expect(
+      calisan.addStockPurchase({ stockItemId: filtre.id, qty: 1, unitCost: 100, payment: { mode: 'kasa', method: 'nakit' } }),
+    ).rejects.toThrow('Kasa yetkiniz yok.');
+    await expect(calisan.paySupplier({ supplierId: parcaci.id, amount: 100, method: 'nakit' })).rejects.toThrow('Kasa yetkiniz yok.');
+    await expect(calisan.addExpense({ amount: 100, method: 'nakit', category: 'kira', description: '' })).rejects.toThrow('Kasa yetkiniz yok.');
+    await expect(calisan.closeDay({ date: '2026-11-26', countedCash: 0, note: '' })).rejects.toThrow('Kasa yetkiniz yok.');
+    await expect(calisan.isDayClosed('2026-11-26')).rejects.toThrow('Kasa yetkiniz yok.');
+    await expect(calisan.getSupplierDetail(parcaci.id)).rejects.toThrow('Kasa yetkiniz yok.');
+    const gider = await sahip.addExpense({ amount: 100, method: 'nakit', category: 'kira', description: '' });
+    await expect(calisan.deleteCashEntry(gider.id)).rejects.toThrow('Kasa yetkiniz yok.');
+
+    // Stok listesi ve detayı: miktar görünür, alış fiyatı 0, hareket geçmişi boş
+    const liste = (await calisan.listStock()).find((s) => s.item.id === filtre.id)!;
+    expect(liste).toMatchObject({ qty: 3, level: 'ok' });
+    expect(liste.item).toMatchObject({ purchasePrice: 0, salePrice: 35000 });
+    const detay = (await calisan.getStockDetail(filtre.id))!;
+    expect(detay).toMatchObject({ qty: 3, movements: [] });
+    expect(detay.item.purchasePrice).toBe(0);
+    // Parçacı kartı görünür, borç bakiyesi gizli (0)
+    expect((await calisan.listSuppliers()).find((s) => s.supplier.id === parcaci.id)?.balance).toBe(0);
+    expect((await sahip.listSuppliers()).find((s) => s.supplier.id === parcaci.id)?.balance).toBe(54000);
+    // Sayım yapabilir; yeni kart açabilir ama alış fiyatı yazamaz
+    await calisan.adjustStock(filtre.id, 2, ' sayım ');
+    expect((await calisan.getStockDetail(filtre.id))!.qty).toBe(2);
+    await expect(calisan.saveStockItem(kart)).rejects.toThrow('Kasa yetkiniz yok.');
+    const yeni = await calisan.saveStockItem({ ...kart, purchasePrice: 0 });
+    expect(yeni.purchasePrice).toBe(0);
+
+    // İş emri detayı çökmez, maliyet gizli
+    const arac = await sahip.createVehicle({
+      plate: '42 SK 11',
+      brand: 'Fiat',
+      model: 'Egea',
+      owner: { create: { name: 'Kasa Müşteri', phone: '0555 000 00 71', whatsappConsent: true } },
+    });
+    const wo = await sahip.openWorkOrder({ vehicleId: arac.id, complaint: 'Bakım' });
+    await sahip.addItem({ workOrderId: wo.id, type: 'parca', source: 'stok', stockItemId: filtre.id, description: 'Filtre', qty: 1, unitPrice: 35000 });
+    const d = (await calisan.getWorkOrderDetail(wo.id))!;
+    expect(d.items[0].purchasePrice).toBeUndefined();
+    expect(d.profit.unknownCostCount).toBe(1);
+  });
+
+  it('başka dükkânın stok kartı, parçacısı ve kasası kullanılamaz; hiçbir kayıt yazılmaz', async () => {
+    const a = await yeniDukkanRepo(ortam);
+    const b = await yeniDukkanRepo(ortam);
+    const kartB = await b.repo.saveStockItem(kart);
+    const parcaciB = await b.repo.saveSupplier({ name: 'B parçacı', phone: '', note: '' });
+    const giderB = await b.repo.addExpense({ amount: 700, method: 'nakit', category: 'kira', description: '' });
+    const sayim = async () =>
+      (
+        (await ortam.q(
+          `select (select count(*)::int from stok_hareketleri where dukkan_id = $1) as stok,
+                  (select count(*)::int from kasa_hareketleri where dukkan_id = $1) as kasa,
+                  (select count(*)::int from parcaci_hareketleri where dukkan_id = $1) as parcaci`,
+          [b.dukkanId],
+        )) as unknown[]
+      )[0];
+    const once = await sayim();
+    const yetkisiz = 'yetkiniz yok';
+    await expect(
+      a.repo.addStockPurchase({ stockItemId: kartB.id, qty: 1, unitCost: 100, payment: { mode: 'kasa', method: 'nakit' } }),
+    ).rejects.toThrow(yetkisiz);
+    await expect(a.repo.adjustStock(kartB.id, 9, '')).rejects.toThrow(yetkisiz);
+    await expect(a.repo.getStockDetail(kartB.id)).rejects.toThrow(yetkisiz);
+    await expect(a.repo.saveStockItem(kart, kartB.id)).rejects.toThrow('Stok kalemi bulunamadı.');
+    await expect(a.repo.paySupplier({ supplierId: parcaciB.id, amount: 100, method: 'nakit' })).rejects.toThrow(yetkisiz);
+    await expect(a.repo.getSupplierDetail(parcaciB.id)).rejects.toThrow(yetkisiz);
+    await expect(a.repo.saveSupplier({ name: 'X', phone: '', note: '' }, parcaciB.id)).rejects.toThrow('Parçacı bulunamadı.');
+    await expect(a.repo.deleteCashEntry(giderB.id)).rejects.toThrow(yetkisiz);
+    const kartA = await a.repo.saveStockItem(kart);
+    await expect(
+      a.repo.addStockPurchase({ stockItemId: kartA.id, qty: 1, unitCost: 100, supplierId: parcaciB.id, payment: { mode: 'borc' } }),
+    ).rejects.toThrow('Parçacı bulunamadı.');
+    expect(await sayim()).toEqual(once);
+    // A'nın listelerinde B yok
+    expect((await a.repo.listStock()).map((s) => s.item.id)).toEqual([kartA.id]);
+    expect(await a.repo.listSuppliers()).toEqual([]);
+    expect((await a.repo.getCashDay(bugun())).entries).toEqual([]);
+  });
+
+  it('girdi doğrulama metinleri Dexie ile aynı; hatalı girdi hiçbir şey yazmaz', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    await expect(repo.saveStockItem({ ...kart, name: '  ' })).rejects.toThrow('Parça adını yazın.');
+    await expect(repo.saveStockItem({ ...kart, purchasePrice: 1.5 })).rejects.toThrow('Alış fiyatı hatalı.');
+    await expect(repo.saveStockItem({ ...kart, salePrice: -1 })).rejects.toThrow('Satış fiyatı hatalı.');
+    await expect(repo.saveStockItem({ ...kart, minQty: -1 })).rejects.toThrow('Minimum miktar hatalı.');
+    await expect(repo.saveStockItem({ ...kart, unit: 'kutu' as never })).rejects.toThrow('Birim hatalı.');
+    await expect(repo.saveSupplier({ name: ' ', phone: '', note: '' })).rejects.toThrow('Parçacı adını yazın.');
+    await expect(repo.saveSupplier({ name: 'X', phone: '12', note: '' })).rejects.toThrow('Telefon numarası hatalı.');
+    const k = await repo.saveStockItem(kart);
+    const nakit = { mode: 'kasa', method: 'nakit' } as const;
+    await expect(repo.addStockPurchase({ stockItemId: k.id, qty: 0, unitCost: 100, payment: nakit })).rejects.toThrow('Adet sıfırdan büyük olmalı.');
+    await expect(repo.addStockPurchase({ stockItemId: k.id, qty: 1, unitCost: 1.5, payment: nakit })).rejects.toThrow('Birim maliyet hatalı.');
+    await expect(repo.addStockPurchase({ stockItemId: k.id, qty: 1, unitCost: 100, payment: { mode: 'borc' } })).rejects.toThrow(
+      'Borçlanmak için parçacı seçin.',
+    );
+    await expect(repo.adjustStock(k.id, Number.NaN, '')).rejects.toThrow('Miktar hatalı.');
+    await expect(repo.addExpense({ amount: 0, method: 'nakit', category: 'kira', description: '' })).rejects.toThrow('Tutar sıfırdan büyük olmalı.');
+    await expect(repo.addExpense({ amount: 5, method: 'nakit', category: 'tahsilat', description: '' })).rejects.toThrow(
+      'Tahsilat, müşteriden ödeme alınarak girilir.',
+    );
+    await expect(repo.closeDay({ date: '2026-13-x', countedCash: 0, note: '' })).rejects.toThrow('Tarih hatalı.');
+    await expect(repo.closeDay({ date: '2026-11-26', countedCash: -5, note: '' })).rejects.toThrow('Sayılan para hatalı.');
+    await expect(repo.getCashDay('dün')).rejects.toThrow('Tarih hatalı.');
+    expect((await repo.getStockDetail(k.id))!.movements).toHaveLength(0);
+    // Gider açıklaması boşsa kategori adı yazılır (Dexie ile aynı)
+    const g = await repo.addExpense({ amount: 250, method: 'kart', category: 'yemek_cay', description: ' ' });
+    expect(g).toMatchObject({ direction: 'cikis', amount: 250, method: 'kart', category: 'yemek_cay', description: 'Yemek / çay' });
+    // Bağlı kayıtlar silinmez: parça alımının kasa çıkışı
+    const alis = await repo.addStockPurchase({ stockItemId: k.id, qty: 1, unitCost: 100, payment: nakit });
+    const [alisKasa] = (await ortam.q(`select id from kasa_hareketleri where stok_hareketi_id = $1`, [alis.id])) as { id: string }[];
+    await expect(repo.deleteCashEntry(alisKasa.id)).rejects.toThrow('Bu kayıt bir parça alımına bağlı, buradan silinemez.');
+    await repo.deleteCashEntry(g.id);
+  });
+
+  it('stok listesi: arama Türkçe, sıralama eksi/azalan/normal, pasif en altta; yazmalar haber verir, okuma vermez', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    let bildirim = 0;
+    repo.subscribe(() => bildirim++);
+    const normal = await repo.saveStockItem({ ...kart, name: 'Zincir', brand: 'ÇELİK', minQty: 0 });
+    const azalan = await repo.saveStockItem({ ...kart, name: 'Balata', partCode: 'BL-9', minQty: 5 });
+    const eksi = await repo.saveStockItem({ ...kart, name: 'Disk' });
+    await repo.saveStockItem({ ...kart, name: 'Akü', active: false });
+    await repo.addStockPurchase({ stockItemId: normal.id, qty: 2, unitCost: 0, payment: { mode: 'kasa', method: 'nakit' } }); // tutar 0: para hareketi yok
+    await repo.adjustStock(azalan.id, 3, '');
+    await repo.adjustStock(eksi.id, -1, 'Eksik');
+    expect(bildirim).toBe(7);
+    expect((await repo.listStock()).map((s) => [s.item.name, s.level])).toEqual([
+      ['Disk', 'negative'],
+      ['Balata', 'low'],
+      ['Zincir', 'ok'],
+      ['Akü', 'low'],
+    ]);
+    expect((await repo.listStock('çelik')).map((s) => s.item.id)).toEqual([normal.id]);
+    expect((await repo.listStock(' bl-9 ')).map((s) => s.item.id)).toEqual([azalan.id]);
+    expect(await repo.listStock('YOK')).toEqual([]);
+    expect((await repo.getCashDay(bugun())).criticalStock).toBe(2); // Disk eksi, Balata azalan (Akü pasif)
+    expect(bildirim).toBe(7);
+  });
+
+  it('beklenen nakit domain expectedCash ile aynı: çok günlü, kapatılmayan gün ve çoklu kapanış', async () => {
+    const { repo, dukkanId } = await yeniDukkanRepo(ortam);
+    const gunler = ['2019-06-03', '2019-06-04', '2019-06-05', '2019-06-06', '2019-06-07'];
+    const ekle = (yon: 'giris' | 'cikis', tutar: number, yontem: string, gun: string, saat: string) =>
+      ortam.q(`insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, tarih) values ($1, $2, $3, $4, 'diger', $5::timestamptz)`, [
+        dukkanId,
+        yon,
+        tutar,
+        yontem,
+        `${gun}T${saat}Z`,
+      ]);
+    // Gün sınırı: 20:30Z (İstanbul 23:30) aynı gün, 21:30Z (İstanbul 00:30) ertesi gün
+    await ekle('giris', 10000, 'nakit', gunler[0], '08:00:00');
+    await ekle('cikis', 3000, 'nakit', gunler[0], '09:00:00');
+    await ekle('giris', 5000, 'kart', gunler[0], '10:00:00');
+    await ekle('giris', 700, 'nakit', gunler[0], '20:30:00');
+    await ekle('giris', 900, 'nakit', gunler[0], '21:30:00'); // İstanbul'da 04'ü
+    await ekle('giris', 400, 'nakit', gunler[1], '08:00:00');
+    await ekle('cikis', 100, 'havale', gunler[1], '09:00:00');
+    await ekle('giris', 250, 'nakit', gunler[2], '08:00:00'); // 05'i kapatılmayacak
+    await ekle('cikis', 60, 'nakit', gunler[3], '08:00:00');
+    await ekle('giris', 1000, 'nakit', gunler[4], '08:00:00');
+
+    // Domain hesabı için her hareket İstanbul gününün öğlenine taşınır (dayKey yerel saatle çalışır)
+    const hepsi = async () => {
+      const satirlar = (await ortam.q(
+        `select yon, tutar::int as tutar, yontem, istanbul_gunu(tarih)::text as gun from kasa_hareketleri where dukkan_id = $1`,
+        [dukkanId],
+      )) as { yon: 'giris' | 'cikis'; tutar: number; yontem: 'nakit' | 'kart' | 'havale'; gun: string }[];
+      return satirlar.map((r) => {
+        const [y, m, d] = r.gun.split('-').map(Number);
+        return { direction: r.yon, amount: r.tutar, method: r.yontem, date: new Date(y, m - 1, d, 12).toISOString() };
+      });
+    };
+    const kapanislar: { date: string; countedCash: number }[] = [];
+    const karsilastir = async (gun: string) => {
+      const beklenen = expectedCash(await hepsi(), kapanislar, gun);
+      expect((await repo.getCashDay(gun)).expectedCash).toBe(beklenen);
+      return beklenen;
+    };
+    expect(await karsilastir(gunler[0])).toBe(10000 - 3000 + 700); // 21:30Z hareketi ertesi günde
+    expect(await karsilastir(gunler[1])).toBe(900 + 400); // önceki kapanış yok: yalnız o gün
+    const k1 = await repo.closeDay({ date: gunler[0], countedCash: 7600, note: '' });
+    expect(k1.expectedCash).toBe(7700);
+    kapanislar.push({ date: gunler[0], countedCash: 7600 });
+    expect(await karsilastir(gunler[1])).toBe(7600 + 900 + 400);
+    const k2 = await repo.closeDay({ date: gunler[1], countedCash: 8900, note: '' });
+    expect(k2.expectedCash).toBe(8900);
+    kapanislar.push({ date: gunler[1], countedCash: 8900 });
+    expect(await karsilastir(gunler[2])).toBe(8900 + 250);
+    expect(await karsilastir(gunler[3])).toBe(8900 + 250 - 60); // 05 kapatılmadı, hareketi kaybolmaz
+    expect(await karsilastir(gunler[4])).toBe(8900 + 250 - 60 + 1000);
+    // Önceki bir günü sonradan kapatmak sonraki günleri etkiler; ikisi de aynı kuralla hesaplanır
+    const k3 = await repo.closeDay({ date: gunler[3], countedCash: 9000, note: 'sayım' });
+    expect(k3.expectedCash).toBe(8900 + 250 - 60);
+    kapanislar.push({ date: gunler[3], countedCash: 9000 });
+    expect(await karsilastir(gunler[4])).toBe(9000 + 1000);
+    expect(await karsilastir(gunler[0])).toBe(7700); // geçmiş gün: kendinden önceki kapanış yok
+    expect((await repo.getCashDay(gunler[3])).dayClose).toMatchObject({ date: gunler[3], countedCash: 9000, difference: 9000 - 9090, note: 'sayım' });
+    expect(await repo.isDayClosed(gunler[3])).toBe(true);
+    expect(await repo.isDayClosed(gunler[2])).toBe(false);
+  });
+
+  it('kasa günü: İstanbul 23:30 aynı günde, 00:30 ertesi günde; özet o günün hareketlerinden', async () => {
+    const { repo, dukkanId } = await yeniDukkanRepo(ortam);
+    const ekle = (tutar: number, an: string) =>
+      ortam.q(`insert into kasa_hareketleri (dukkan_id, yon, tutar, yontem, kategori, tarih) values ($1, 'giris', $2, 'kart', 'diger', $3::timestamptz)`, [
+        dukkanId,
+        tutar,
+        an,
+      ]);
+    await ekle(1111, '2019-08-14T20:30:00Z');
+    await ekle(2222, '2019-08-14T21:30:00Z');
+    const g14 = await repo.getCashDay('2019-08-14');
+    const g15 = await repo.getCashDay('2019-08-15');
+    expect(g14.entries.map((e) => e.entry.amount)).toEqual([1111]);
+    expect(g15.entries.map((e) => e.entry.amount)).toEqual([2222]);
+    expect(g14.summary).toMatchObject({ income: 1111, expense: 0, net: 1111 });
+    expect(g14.summary.byMethod.kart.income).toBe(1111);
+    expect(g15.date).toBe('2019-08-15');
   });
 });

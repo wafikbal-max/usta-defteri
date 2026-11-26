@@ -39,3 +39,10 @@ revoke execute on function tahsilat_yaz(uuid, bigint, text, uuid, timestamptz) f
 revoke execute on function varsayilan_sablonlar() from authenticated;
 revoke execute on function varsayilan_sablonlari_ekle() from authenticated;
 revoke execute on function j_sablon(mesaj_sablonlari) from authenticated;
+-- Stok, parçacı ve kasa iç yardımcıları (Task 6): yalnız diğer güvenli fonksiyonların içinden
+revoke execute on function beklenen_nakit(uuid, date) from authenticated;
+revoke execute on function j_stok_karti(stok_kartlari, bigint) from authenticated;
+revoke execute on function j_parcaci(parcacilar) from authenticated;
+revoke execute on function j_parcaci_hareketi(parcaci_hareketleri) from authenticated;
+revoke execute on function j_kasa(kasa_hareketleri) from authenticated;
+revoke execute on function j_gun_sonu(gun_sonlari) from authenticated;
