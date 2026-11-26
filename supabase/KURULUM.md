@@ -13,6 +13,25 @@ Usta Defteri'nin Supabase veritabanı altı SQL dosyasından oluşur. Hepsi tekr
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 
+**Güncellemede de altısı sırayla çalıştırılır** (yalnız değişen dosya değil). Örneğin `izinler.sql`, `islemler.sql`'deki
+yeni fonksiyonları kısıtlar; `islemler.sql` çalışmadan yalnız `uygulama.sql`, `giris.sql`, `izinler.sql` çalıştırılırsa
+`izinler.sql` hata verip geri alınır. Sunucu-içi yardımcı fonksiyonlar tanımlandıkları dosyada hemen kapatılır; arada
+geçen sürede de istemciye açık kalmazlar.
+
+Kurulumdan sonra kontrol (girişsiz kullanıcı yalnız takip sayfasının iki fonksiyonunu çağırabilmeli):
+
+```sql
+select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') order by 1;
+-- Beklenen: takip_goruntule, takip_teklif_karari
+```
+
+## Authentication ayarı: herkese açık kayıt KAPALI
+
+Supabase **Authentication → Sign In / Providers → "Allow new users to sign up"** kapatılır. Açık kalırsa publishable
+anahtarı olan herkes bir müşterinin iç adresini (`m90…@musteri.usta-defteri.invalid`) önceden kaydedip işgal edebilir.
+Kapalıyken de müşteri hesapları `davet-kullan` Edge Function'ında (yönetici API'si) açılır; usta hesapları panelden eklenir.
+
 ## İlk dükkân ve sahibi
 
 Önce dükkân sahibi Supabase **Authentication → Users** bölümünden e-postasıyla kullanıcı olarak eklenir (şifreyi sahip kendisi belirler; şifre SQL'e yazılmaz). Sonra SQL Editor'de:
@@ -34,6 +53,15 @@ where d.kod = 'OMERUS' and u.email = 'sahip@ornek.com';
 
 Supabase **Edge Functions → Deploy a new function** ile `davet-kullan` adında fonksiyon aç; `supabase/functions/davet-kullan/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`) yükle. Fonksiyon ayarlarında **Enforce JWT verification kapalı** olmalı (müşterinin henüz hesabı yok). `SUPABASE_URL`, `SUPABASE_ANON_KEY` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase'in kendi ortam değişkenleridir; elle anahtar girilmez.
 
+## İşgal edilmiş numara
+
+Müşteri "Bu numarayla hesabınız var" der ama hiç hesap açmadıysa (numara başkası tarafından alınmışsa):
+
+1. Platform yöneticisi müşterinin kimliğini ve telefonun ona ait olduğunu doğrular.
+2. Supabase **Authentication → Users**'ta `m<telefon>@musteri.usta-defteri.invalid` kullanıcısını siler
+   (ör. `m905XXXXXXXXX@…`). O hesaba bağlı müşteri kayıtlarının `hesap_id`'si kendiliğinden boşalır (`on delete set null`).
+3. Dükkân müşteriye yeni davet kodu üretir; müşteri "İlk giriş"ten kendi şifresiyle hesabını açar.
+
 ## Bilgisayarda test
 
 Canlı veritabanına dokunmaz, geçici bir Postgres (PGlite) kullanır:
@@ -44,3 +72,4 @@ npm --prefix supabase/test test
 ```
 
 Her rol (sahip, çalışan, kasa yetkilisi, başka dükkân, müşteri, girişsiz) için görebilir/göremez testleri çalışır.
+İlk çalıştırmadan önce `npm --prefix supabase/test install` gerekir (PGlite yalnız `supabase/test` içine kurulur).

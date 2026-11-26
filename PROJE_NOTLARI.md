@@ -25,6 +25,12 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 - **26.11.2026** — **Plan 1 (veritabanı) bitti**: `supabase/sema.sql`, `guvenlik.sql`, `islemler.sql`, `izinler.sql`; PGlite testleri 229/229.
 - **26.11.2026** — Görünüm: **Plaka Mavisi** renkleri + **Manrope** yazı tipi (örnek: `tasarim/tema-ornekleri.html`).
 - **27.11.2026** — Müşteri davet kodu hesabı ele geçiremez: o telefonla hesap varsa ve davetin kaydı bu hesaba bağlı değilse şifre değişmez, mevcut şifre istenir (`sifre_yanlis`). Şifre yenileme (kurtarma) yalnız kayıt zaten bu hesaba bağlıysa ve hesap yalnız davet eden dükkânda kullanılıyorsa yapılır; başka dükkânda da varsa reddedilir (`hesap_baska_dukkanda`). Davet önce tüketilir, sonra şifre yenilenir.
+- **27.11.2026** — Kurtarmada "başka dükkânda mı" kontrolü ve davet tüketimi tek SQL çağrısında (`davet_kullan_kurtarma`, hesap kimliğine kilit); bağlama (`davet_kullan`) aynı kilidi alır.
+- **27.11.2026** — Müşteri telefonu dükkân içinde tekildir (aynı dükkânda iki aktif müşteri aynı numarayı taşıyamaz).
+- **27.11.2026** — Kasa yetkisiz çalışan kalemin adet/fiyatını değiştirince bağlı kasa çıkışı / parçacı borcu da yeni tutara gelir (maliyeti göremese de). Kapalı gün sorusu (`gun_kapali_mi`) yalnız üyelik ister.
+- **27.11.2026** — Gün sonu, kapalı günü yeniden kapatınca üzerine yazar (Dexie ile aynı).
+- **27.11.2026** — İşgal edilmiş numara kabul edilir: platform yöneticisi kimliği doğrular, ilgili `m<telefon>@musteri…` kullanıcısını siler, dükkân yeni davet üretir (`supabase/KURULUM.md`). Supabase'de herkese açık kayıt (**Allow new users to sign up**) **kapalı**.
+- **27.11.2026** — İş emrinin durumu, numarası, müşterisi, aracı ve tarihleri doğrudan tablo yazımıyla değişmez (`is_emri_korunan_alanlar`); kalem başka iş emrine taşınamaz. Müşteri uygulamasının teklif kararı usta/link ile aynı kalem bazlı yolda (`teklif_kalem_karari_uygula`).
 
 ## Açık sorular
 
