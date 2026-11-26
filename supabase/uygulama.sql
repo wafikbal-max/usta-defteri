@@ -1,0 +1,3 @@
+-- Usta Defteri — uygulama (Repo sözleşmesi) SQL fonksiyonları.
+-- Okuma görünümleri ve atomik yazmalar burada toplanır; JSON anahtarları TypeScript tipleriyle aynıdır (camelCase).
+-- Çalıştırma sırası: sema → guvenlik → islemler → uygulama → giris → izinler. Tekrar çalıştırılabilir.

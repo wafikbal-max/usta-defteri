@@ -1,0 +1,3 @@
+-- Usta Defteri — giriş SQL fonksiyonları.
+-- Üyeliklerim, müşteri kayıtlarım, davet deneme sınırı, davet kontrolü, oturum kapatma.
+-- Çalıştırma sırası: sema → guvenlik → islemler → uygulama → giris → izinler. Tekrar çalıştırılabilir.

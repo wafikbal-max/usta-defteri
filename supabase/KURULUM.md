@@ -1,13 +1,15 @@
 # Veritabanı kurulumu
 
-Usta Defteri'nin Supabase veritabanı dört SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **dördünü sırayla** yeniden çalıştırmak güvenlidir.
+Usta Defteri'nin Supabase veritabanı altı SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **altısını sırayla** yeniden çalıştırmak güvenlidir.
 
 ## Supabase SQL Editor'de sıra
 
 1. `sema.sql` — tablolar
 2. `guvenlik.sql` — yetki kuralları (RLS), pasif abonelik denetimi, realtime
 3. `islemler.sql` — iş fonksiyonları (davet, talep, randevu, teklif, acil, kampanya…)
-4. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
+4. `uygulama.sql` — uygulamanın kullandığı okuma/yazma fonksiyonları
+5. `giris.sql` — giriş: üyeliklerim, davet kontrolü, oturum kapatma
+6. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 

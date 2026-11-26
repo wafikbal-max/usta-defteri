@@ -1,5 +1,5 @@
 // Supabase benzeri test ortamı (PGlite). Canlı veritabanına dokunmaz.
-// sema.sql → guvenlik.sql → islemler.sql iki kez çalıştırılır (tekrar çalıştırılabilirlik testi).
+// sema → guvenlik → islemler → uygulama → giris → izinler iki kez çalıştırılır (tekrar çalıştırılabilirlik testi).
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const kok = fileURLToPath(new URL('..', import.meta.url)); // supabase/
 const oku = (f) => readFileSync(`${kok}/${f}`, 'utf8');
-export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'izinler.sql'];
+export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'izinler.sql'];
 
 export async function kur() {
   const db = new PGlite({ extensions: { pgcrypto } });
