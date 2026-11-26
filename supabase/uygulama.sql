@@ -629,13 +629,14 @@ end $$;
 create or replace function kalem_guncelle(p_kalem uuid, p_bilgi jsonb) returns void
   language plpgsql security definer set search_path = public as $$
 declare k is_emri_kalemleri; w is_emirleri; m kalem_maliyetleri; n jsonb; v_yama jsonb := coalesce(p_bilgi, '{}'::jsonb);
-        v_alis bigint; v_parcaci uuid; v_tutar bigint;
+        v_alis bigint; v_parcaci uuid; v_tutar bigint; v_kasa boolean;
 begin
   select * into k from is_emri_kalemleri where id = p_kalem for update;
   if k.id is null then raise exception 'kalem_bulunamadi'; end if;
   w := is_emri_kilitle(k.is_emri_id);
   select * into m from kalem_maliyetleri where kalem_id = k.id;
-  if not kasa_gorebilir_mi(k.dukkan_id) then
+  v_kasa := kasa_gorebilir_mi(k.dukkan_id);
+  if not v_kasa then
     if coalesce(jsonb_typeof(v_yama->'purchasePrice'), 'null') <> 'null'
        or coalesce(jsonb_typeof(v_yama->'supplierId'), 'null') <> 'null' then
       raise exception 'kasa_yetkisi_yok';
@@ -648,6 +649,10 @@ begin
     || (v_yama - 'workOrderId' - 'purchasePayment'));
   v_alis := (n->>'purchasePrice')::bigint;
   v_parcaci := (n->>'supplierId')::uuid;
+  -- Kasa yetkisi olmayan, göremediği maliyet kaydını türü/kaynağı değiştirerek silemez (bağlı kasa/borç kaydı sahipsiz kalırdı)
+  if not v_kasa and m.kalem_id is not null and n->>'source' is distinct from 'disaridan' then
+    raise exception 'kasa_yetkisi_yok';
+  end if;
   if v_parcaci is not null and v_parcaci is distinct from m.parcaci_id
      and not exists (select 1 from parcacilar where id = v_parcaci and dukkan_id = k.dukkan_id) then
     raise exception 'parcaci_bulunamadi';
@@ -657,10 +662,11 @@ begin
          birim_fiyat = (n->>'unitPrice')::bigint, kdv_orani = (n->>'vatRate')::int, kaynak = n->>'source',
          stok_karti_id = (n->>'stockItemId')::uuid, guncelleme = now()
    where id = k.id returning * into k;
-  if v_alis is not null or v_parcaci is not null then
+  -- Maliyet kaydına yalnız kasa yetkilisi dokunur (yetkisizde eski kayıt olduğu gibi kalır)
+  if v_kasa and (v_alis is not null or v_parcaci is not null) then
     insert into kalem_maliyetleri (kalem_id, dukkan_id, alis_fiyati, parcaci_id) values (k.id, k.dukkan_id, v_alis, v_parcaci)
       on conflict (kalem_id) do update set alis_fiyati = excluded.alis_fiyati, parcaci_id = excluded.parcaci_id;
-  else
+  elsif v_kasa then
     delete from kalem_maliyetleri where kalem_id = k.id;
   end if;
 
@@ -695,6 +701,8 @@ create or replace function teklif_olustur(p_is_emri uuid, p_kalemler uuid[]) ret
   language plpgsql security definer set search_path = public as $$
 declare w is_emirleri := is_emri_kilitle(p_is_emri); t teklifler;
 begin
+  -- Aynı kalem iki kez seçildiyse bir kez sayılır (ilk görülme sırası korunur)
+  p_kalemler := array(select x from unnest(p_kalemler) with ordinality as u(x, sira) group by x order by min(sira));
   if coalesce(cardinality(p_kalemler), 0) = 0 then raise exception 'teklif_bos'; end if;
   if exists (select 1 from teklifler where is_emri_id = w.id and durum = 'bekliyor') then raise exception 'teklif_var'; end if;
   if exists (select 1 from unnest(p_kalemler) x

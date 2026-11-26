@@ -335,6 +335,20 @@ o.sonuc('kasa yetkisiz çalışan kalemi düzenler; görmediği alış fiyatı s
   && Number((await o.q(`select birim_fiyat from is_emri_kalemleri where id = $1`, [kKasa.id]))[0].birim_fiyat) === 700000, JSON.stringify(gc));
 o.sonuc('kasa yetkisiz çalışan alış fiyatı yazamaz → kasa_yetkisi_yok',
   hata(await cagir(U.calisanA, 'kalem_guncelle', '$1::uuid, $2::jsonb', kKasa.id, JSON.stringify({ purchasePrice: 1 })), 'kasa_yetkisi_yok'));
+const maliyetDurumu = async () => JSON.stringify(await o.q(`select
+  (select alis_fiyati::text from kalem_maliyetleri where kalem_id = $1) as kasa_maliyet,
+  (select tutar::text from kasa_hareketleri where kalem_id = $1) as kasa_tutar,
+  (select alis_fiyati::text || '/' || parcaci_id from kalem_maliyetleri where kalem_id = $2) as borc_maliyet,
+  (select tutar::text from parcaci_hareketleri where kalem_id = $2) as borc_tutar,
+  (select string_agg(tur || ':' || coalesce(kaynak, '-'), ',' order by id) from is_emri_kalemleri where id in ($1, $2)) as turler`, [kKasa.id, kBorc.id]));
+const maliyetOnce = await maliyetDurumu();
+o.sonuc('kasa yetkisiz çalışan maliyetli kalemi stoğa çeviremez → kasa_yetkisi_yok',
+  hata(await cagir(U.calisanA, 'kalem_guncelle', '$1::uuid, $2::jsonb', kKasa.id, JSON.stringify({ source: 'stok', stockItemId: STOK })), 'kasa_yetkisi_yok'));
+o.sonuc('kasa yetkisiz çalışan maliyetli kalemi işçiliğe çeviremez → kasa_yetkisi_yok',
+  hata(await cagir(U.calisanA, 'kalem_guncelle', '$1::uuid, $2::jsonb', kKasa.id, JSON.stringify({ type: 'iscilik', source: null })), 'kasa_yetkisi_yok')
+  && hata(await cagir(U.calisanA, 'kalem_guncelle', '$1::uuid, $2::jsonb', kBorc.id, JSON.stringify({ type: 'iscilik' })), 'kasa_yetkisi_yok'));
+o.sonuc('reddedilen tür/kaynak değişikliği maliyet, kasa ve parçacı kaydına dokunmadı', await maliyetDurumu() === maliyetOnce
+  && maliyetOnce.includes('"kasa_maliyet":"480001"') && maliyetOnce.includes('"borc_tutar":"120000"'), maliyetOnce);
 
 // Yetki ve kilit
 o.sonuc('teslim edilmiş iş emrine kalem eklenemez → is_emri_kilitli',
@@ -396,7 +410,8 @@ o.sonuc('ikinci karar → teklif_kapali', hata(await karar(tl1, teklif.id, 'redd
 
 // Usta kararı: reddedilen stok kalemi stoğa iade
 const kst2 = (await kalemEkle(U.sahipA, { workOrderId: woK.id, type: 'parca', source: 'stok', stockItemId: STOK, description: 'Filtre 2', qty: 2, unitPrice: 25000 })).rows?.[0]?.s;
-const t2q = (await cagir(U.sahipA, 'teklif_olustur', '$1::uuid, $2::uuid[]', woK.id, [kst2.id])).rows?.[0]?.s;
+const t2q = (await cagir(U.sahipA, 'teklif_olustur', '$1::uuid, $2::uuid[]', woK.id, [kst2.id, kst2.id])).rows?.[0]?.s;
+o.sonuc('teklif_olustur aynı kalemi bir kez yazar', t2q?.itemIds.length === 1 && t2q.itemIds[0] === kst2.id, JSON.stringify(t2q));
 o.sonuc('teklifteki stok kalemi stoğu tutmaya devam eder (9 → 7)', await stokMiktari() === 7);
 o.sonuc('B üyesi teklif_karari_usta yapamaz → yetki_yok', hata(await cagir(U.sahipB, 'teklif_karari_usta', `$1::uuid, 'reddedildi', ''`, t2q.id), 'yetki_yok'));
 const ku = await cagir(U.calisanA, 'teklif_karari_usta', `$1::uuid, 'reddedildi', 'UstaTel'`, t2q.id);
@@ -434,7 +449,8 @@ for (const [ad, sql, p] of [
   ['takip_linki_olustur', `select takip_linki_olustur($1::uuid)`, [woK.id]],
   ['takip_linki_iptal', `select takip_linki_iptal($1::uuid)`, [woK.id]],
 ]) o.sonuc(`anon ${ad} çağıramaz`, !!(await o.anon(sql, p)).hata);
-o.sonuc('iç yardımcılar istemciden çağrılamaz (kalem_stok_esitle, teklif_onay_metni)',
+o.sonuc('iç yardımcılar istemciden çağrılamaz (kalem_stok_esitle, teklif_onay_metni, onay_tl)',
+  !!(await o.olarak(U.sahipA, `select onay_tl(100)`)).hata &&
   !!(await o.olarak(U.sahipA, `select kalem_stok_esitle($1, $2, $3, null, 0)`, [kKasa.id, D.A, woK.id])).hata
   && !!(await o.olarak(U.sahipA, `select teklif_onay_metni($1)`, [t3q.id])).hata);
 

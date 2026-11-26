@@ -33,3 +33,4 @@ revoke execute on function kalem_teklifte_mi(uuid, uuid) from authenticated;
 revoke execute on function kalem_stogunu_esitle(is_emri_kalemleri) from authenticated;
 revoke execute on function teklif_onay_metni(uuid) from authenticated;
 revoke execute on function teklif_karari_uygula(uuid, text, text, text) from authenticated;
+revoke execute on function onay_tl(bigint) from authenticated;
