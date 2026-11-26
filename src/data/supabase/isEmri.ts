@@ -6,6 +6,7 @@ import { approvedTotals, totals } from '../../domain/money';
 import { workOrderProfit } from '../../domain/profit';
 import type { StockMovement, WorkOrder, WorkOrderItem } from '../../domain/types';
 import { STATUS_LABELS } from '../../domain/workOrder';
+import { odemeYontemiDogrula } from '../ortak/dogrulama';
 import { RepoError, type Repo, type WorkOrderDetail, type WorkOrderSummary } from '../types';
 import { DURUM_GECILEMEZ, type RpcIstemcisi } from './rpc';
 
@@ -47,6 +48,7 @@ export function isEmriBolumu(
     // Dexie ile aynı metin (assertAmount); sunucu da ayrıca denetler
     if (payment && (!Number.isInteger(payment.amount) || payment.amount <= 0))
       throw new RepoError('Tutar sıfırdan büyük olmalı.');
+    if (payment) odemeYontemiDogrula(payment.method);
     await yaz(() =>
       rpc.cagir<void>('is_emri_teslim_et', {
         p_is_emri: workOrderId,

@@ -1,4 +1,6 @@
-// Task 2–4: uygulama (Repo sözleşmesi) fonksiyonları — dükkân, araç, müşteri, iş emri, kalem, teklif, takip. RLS ve yetki denetimleri.
+// Task 2–5: uygulama (Repo sözleşmesi) fonksiyonları — dükkân, araç, müşteri, iş emri, kalem, teklif, takip. RLS ve yetki denetimleri.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { kur } from './ortam.mjs';
 import { U, D, M, A, dukkanlariKur, musterileriKur } from './ornek.mjs';
 
@@ -218,7 +220,7 @@ o.sonuc('acik_is_emirleri hasPendingQuote', (await cagir(U.sahipA, 'acik_is_emir
 await o.q(`update teklifler set durum = 'reddedildi', karar_tarihi = now(), karar_yolu = 'usta' where id = $1`, [TK]);
 o.sonuc('teslimde tutar 0 → tutar_gecersiz', hata(await teslim(U.sahipA, wo1.id, 0, 'nakit'), 'tutar_gecersiz'));
 o.sonuc('teslimde eksi tutar → tutar_gecersiz', hata(await teslim(U.sahipA, wo1.id, -5, 'nakit'), 'tutar_gecersiz'));
-o.sonuc('teslimde hatalı yöntem → gecersiz_bilgi', hata(await teslim(U.sahipA, wo1.id, 100, 'cek'), 'gecersiz_bilgi'));
+o.sonuc('teslimde hatalı yöntem → odeme_yontemi_hatali', hata(await teslim(U.sahipA, wo1.id, 100, 'cek'), 'odeme_yontemi_hatali'));
 o.sonuc('reddedilen teslimler hiçbir kayıt yazmadı', JSON.stringify(await sayim(wo1.id)) === JSON.stringify(once), JSON.stringify(await sayim(wo1.id)));
 
 const TOKEN = 'T'.repeat(44);
@@ -453,6 +455,99 @@ o.sonuc('iç yardımcılar istemciden çağrılamaz (kalem_stok_esitle, teklif_o
   !!(await o.olarak(U.sahipA, `select onay_tl(100)`)).hata &&
   !!(await o.olarak(U.sahipA, `select kalem_stok_esitle($1, $2, $3, null, 0)`, [kKasa.id, D.A, woK.id])).hata
   && !!(await o.olarak(U.sahipA, `select teklif_onay_metni($1)`, [t3q.id])).hata);
+
+// ---------- Task 5: cari, borçlular, mesaj şablonları ----------
+const ts = readFileSync(fileURLToPath(new URL('../../src/data/defaultTemplates.ts', import.meta.url)), 'utf8');
+const tsAnahtarlar = [...ts.matchAll(/key: '([a-z_]+)'/g)].map((m) => m[1]);
+const sablonlar = (await cagir(U.sahipA, 'sablonlari_listele', '$1::uuid', D.A)).rows?.[0]?.s ?? [];
+o.sonuc('yeni dükkânda 6 şablon, anahtarlar defaultTemplates.ts ile aynı ve aynı sırada',
+  tsAnahtarlar.length === 6 && JSON.stringify(sablonlar.map((s) => s.key)) === JSON.stringify(tsAnahtarlar), JSON.stringify(sablonlar.map((s) => s.key)));
+o.sonuc('şablon başlığı ve gövdesi dolu', sablonlar.length === 6 && sablonlar.every((s) => s.title && s.body && s.shopId === D.A && s.createdAt && s.updatedAt));
+o.sonuc('A üyesi sablonlari_listele(B) → yetki_yok', hata(await cagir(U.sahipA, 'sablonlari_listele', '$1::uuid', D.B), 'yetki_yok'));
+const sg = await cagir(U.calisanA, 'sablon_guncelle', `$1::uuid, 'borc_hatirlatma', '{"body":"Yeni {musteri}"}'::jsonb`, D.A);
+o.sonuc('çalışan şablon günceller (başlık dokunulmaz)', !sg.hata && (await o.q(`select baslik, govde from mesaj_sablonlari where dukkan_id = $1 and anahtar = 'borc_hatirlatma'`, [D.A]))[0].govde === 'Yeni {musteri}', JSON.stringify(sg));
+o.sonuc('boş gövde → mesaj_bos', hata(await cagir(U.sahipA, 'sablon_guncelle', `$1::uuid, 'borc_hatirlatma', '{"body":"  "}'::jsonb`, D.A), 'mesaj_bos'));
+o.sonuc('olmayan şablon → sablon_bulunamadi', hata(await cagir(U.sahipA, 'sablon_guncelle', `$1::uuid, 'yok', '{"body":"x"}'::jsonb`, D.A), 'sablon_bulunamadi'));
+o.sonuc('B üyesi A şablonunu güncelleyemez', hata(await cagir(U.sahipB, 'sablon_guncelle', `$1::uuid, 'arac_hazir', '{"body":"x"}'::jsonb`, D.A), 'yetki_yok'));
+o.sonuc('dükkân başına şablonlar ayrı (B şablonu değişmedi)',
+  (await o.q(`select govde from mesaj_sablonlari where dukkan_id = $1 and anahtar = 'borc_hatirlatma'`, [D.B]))[0].govde !== 'Yeni {musteri}');
+
+const mk = await cagir(U.calisanA, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: M.m1A, templateKey: 'arac_hazir', text: 'Merhaba' }));
+const mj = mk.rows?.[0]?.s;
+o.sonuc('mesaj_kaydet MessageLog döner', mj?.customerId === M.m1A && mj.templateKey === 'arac_hazir' && mj.text === 'Merhaba' && mj.shopId === D.A && mj.workOrderId === undefined, JSON.stringify(mk));
+o.sonuc('B üyesi A müşterisine mesaj kaydedemez', hata(await cagir(U.sahipB, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: M.m1A, templateKey: 'arac_hazir', text: 'x' })), 'yetki_yok'));
+
+// Ödeme: kasa açıklaması müşteri adı (Dexie ile aynı); kasa yetkisiz çalışan tahsilat alabilir ama silemez
+const odeme = (k, m, tutar, yontem = 'nakit', ie = null, tarih = null) =>
+  cagir(k, 'odeme_ekle', '$1::uuid, $2::bigint, $3, $4::uuid, $5::timestamptz', m, tutar, yontem, ie, tarih);
+const od1 = await odeme(U.calisanA, M.m1A, 70000, 'kart');
+const odj = od1.rows?.[0]?.s;
+o.sonuc('kasa yetkisiz çalışan odeme_ekle yapabilir: LedgerEntry döner', !od1.hata && odj?.kind === 'odeme' && odj.amount === 70000 && odj.method === 'kart'
+  && odj.customerId === M.m1A && odj.note === undefined, JSON.stringify(od1));
+const ka1 = (await o.q(`select aciklama, kategori, yon, tutar from kasa_hareketleri where cari_hareket_id = $1`, [odj?.id]))[0];
+o.sonuc('odeme_ekle: kasa girişi müşteri adıyla', ka1?.aciklama === 'Ahmet Yılmaz' && ka1.kategori === 'tahsilat' && ka1.yon === 'giris' && Number(ka1.tutar) === 70000, JSON.stringify(ka1));
+o.sonuc('odeme_ekle: tutar 0 → tutar_gecersiz', hata(await odeme(U.sahipA, M.m1A, 0), 'tutar_gecersiz'));
+o.sonuc('odeme_ekle: hatalı yöntem → odeme_yontemi_hatali', hata(await odeme(U.sahipA, M.m1A, 100, 'cek'), 'odeme_yontemi_hatali'));
+o.sonuc('B üyesi A müşterisine odeme_ekle yapamaz', hata(await odeme(U.sahipB, M.m1A, 100), 'yetki_yok'));
+o.sonuc('olmayan müşteri → musteri_bulunamadi', hata(await odeme(U.sahipA, '00000000-0000-0000-0000-00000000ffff', 100), 'musteri_bulunamadi'));
+const odT = (await odeme(U.sahipA, M.m1A, 1000, 'nakit', null, '2020-03-01T10:00:00.000Z')).rows?.[0]?.s;
+o.sonuc('odeme_ekle: verilen tarih cariye ve kasaya yazılır', odT?.date === '2020-03-01T10:00:00.000Z'
+  && (await o.q(`select iso(tarih) as t from kasa_hareketleri where cari_hareket_id = $1`, [odT?.id]))[0].t === '2020-03-01T10:00:00.000Z', JSON.stringify(odT));
+
+// Teslimde tahsilat: kasa yetkisiz çalışan alabilir; açıklama müşteri adı
+const woC = (await ieAc(U.calisanA, A.arac1, 'Fren')).rows?.[0]?.s;
+await o.q(`insert into is_emri_kalemleri (dukkan_id, is_emri_id, tur, aciklama, adet, birim_fiyat, kdv_orani, onayli) values ($1, $2, 'iscilik', 'İşçilik', 1, 10000, 20, true)`, [D.A, woC.id]);
+const tC = await teslim(U.calisanA, woC.id, 5000, 'havale');
+const kaC = (await o.q(`select aciklama from kasa_hareketleri where is_emri_id = $1`, [woC.id]))[0];
+o.sonuc('kasa yetkisiz çalışan tahsilatlı teslim yapabilir; kasa açıklaması müşteri adı', !tC.hata && kaC?.aciklama === (await o.q(`select ad from musteriler where id = $1`, [woC.customerId]))[0].ad, JSON.stringify(tC));
+o.sonuc('wo1 teslim tahsilatı da müşteri adıyla', (await o.q(`select k.aciklama = m.ad as ok from kasa_hareketleri k join is_emirleri w on w.id = k.is_emri_id join musteriler m on m.id = w.musteri_id where w.id = $1`, [wo1.id]))[0].ok === true);
+
+// musteri_cari ve borclular
+const mc = (await cagir(U.calisanA, 'musteri_cari', '$1::uuid', M.m1A)).rows?.[0]?.s ?? [];
+o.sonuc('musteri_cari: tarih sırasıyla LedgerEntry listesi', mc.length >= 4 && mc.every((l) => l.customerId === M.m1A && l.kind && l.amount > 0)
+  && mc.map((l) => l.date).join() === [...mc.map((l) => l.date)].sort().join(), JSON.stringify(mc).slice(0, 300));
+o.sonuc('B üyesi musteri_cari(A müşterisi) → yetki_yok', hata(await cagir(U.sahipB, 'musteri_cari', '$1::uuid', M.m1A), 'yetki_yok'));
+await o.q(`insert into cari_hareketler (dukkan_id, musteri_id, tur, tutar) values ($1, $2, 'borc', 99900)`, [D.B, MB]);
+const bl = await cagir(U.calisanA, 'borclular', '$1::uuid', D.A);
+const bls = bl.rows?.[0]?.s ?? [];
+o.sonuc('borclular: yalnız bakiyesi > 0 olanlar, bakiyeye göre azalan', !bl.hata && bls.length >= 2
+  && bls.every((b) => b.balance > 0) && bls.map((b) => b.balance).join() === [...bls.map((b) => b.balance)].sort((a, b) => b - a).join(), JSON.stringify(bl).slice(0, 300));
+const blM1 = bls.find((b) => b.customer.id === M.m1A);
+o.sonuc('borclular: müşteri, araçlar ve yalnız bu müşterinin cari kayıtları', blM1?.vehicles.some((v) => v.id === A.arac1)
+  && blM1.ledger.length >= 4 && blM1.ledger.every((l) => l.customerId === M.m1A), JSON.stringify(blM1).slice(0, 300));
+o.sonuc('borclular(A) B dükkânının müşterisini döndürmez', !bls.some((b) => b.customer.id === MB) && !JSON.stringify(bls).includes('B Müşteri'));
+o.sonuc('A üyesi borclular(B) → yetki_yok', hata(await cagir(U.sahipA, 'borclular', '$1::uuid', D.B), 'yetki_yok'));
+o.sonuc('B üyesi kendi borçlusunu görür', (await cagir(U.sahipB, 'borclular', '$1::uuid', D.B)).rows?.[0]?.s?.[0]?.customer.id === MB);
+
+// odeme_sil: yalnız kasa yetkisi olan siler; kasa girişi de gider
+const odSil = (k, id) => cagir(k, 'odeme_sil', '$1::uuid', id);
+o.sonuc('kasa yetkisiz çalışan odeme_sil yapamaz → kasa_yetkisi_yok', hata(await odSil(U.calisanA, odj.id), 'kasa_yetkisi_yok'));
+o.sonuc('reddedilen silme hiçbir şeyi silmedi', (await o.q(`select count(*)::int as n from cari_hareketler where id = $1`, [odj.id]))[0].n === 1
+  && (await o.q(`select count(*)::int as n from kasa_hareketleri where cari_hareket_id = $1`, [odj.id]))[0].n === 1);
+o.sonuc('B üyesi odeme_sil yapamaz → yetki_yok', hata(await odSil(U.sahipB, odj.id), 'yetki_yok'));
+const borcId = (await o.q(`select id from cari_hareketler where is_emri_id = $1 and tur = 'borc'`, [wo1.id]))[0].id;
+o.sonuc('borç kaydı silinemez → sadece_odeme_silinir', hata(await odSil(U.sahipA, borcId), 'sadece_odeme_silinir'));
+o.sonuc('olmayan ödeme → odeme_bulunamadi', hata(await odSil(U.sahipA, '00000000-0000-0000-0000-00000000ffff'), 'odeme_bulunamadi'));
+const sil = await odSil(U.kasaciA, odj.id);
+o.sonuc('kasa yetkili çalışan ödemeyi siler, bağlı kasa girişi de silinir', !sil.hata
+  && (await o.q(`select count(*)::int as n from cari_hareketler where id = $1`, [odj.id]))[0].n === 0
+  && (await o.q(`select count(*)::int as n from kasa_hareketleri where cari_hareket_id = $1`, [odj.id]))[0].n === 0, JSON.stringify(sil));
+const odS = (await odeme(U.sahipA, M.m1A, 500)).rows?.[0]?.s;
+o.sonuc('sahip ödemeyi siler', !(await odSil(U.sahipA, odS.id)).hata);
+
+// iç yardımcı ve anon
+o.sonuc('tahsilat_yaz istemciden çağrılamaz', !!(await o.olarak(U.sahipA, `select tahsilat_yaz($1, 100, 'nakit', null, null)`, [M.m1A])).hata);
+for (const [ad, sql, p] of [
+  ['odeme_ekle', `select odeme_ekle($1::uuid, 100, 'nakit', null, null)`, [M.m1A]],
+  ['odeme_sil', `select odeme_sil($1::uuid)`, [odj.id]],
+  ['musteri_cari', `select musteri_cari($1::uuid)`, [M.m1A]],
+  ['borclular', `select borclular($1::uuid)`, [D.A]],
+  ['sablonlari_listele', `select sablonlari_listele($1::uuid)`, [D.A]],
+  ['sablon_guncelle', `select sablon_guncelle($1::uuid, 'arac_hazir', '{}'::jsonb)`, [D.A]],
+  ['mesaj_kaydet', `select mesaj_kaydet('{}'::jsonb)`, []],
+]) o.sonuc(`anon ${ad} çağıramaz`, !!(await o.anon(sql, p)).hata);
+o.sonuc('müşteri hesabı borclular / odeme_ekle çağıramaz', hata(await cagir(U.m1, 'borclular', '$1::uuid', D.A), 'yetki_yok')
+  && hata(await odeme(U.m1, M.m1A, 100), 'yetki_yok'));
 
 // ---------- Pasif abonelik ----------
 await o.q(`update dukkanlar set abonelik_durumu = 'pasif' where id = $1`, [D.B]);

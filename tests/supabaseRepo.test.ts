@@ -11,6 +11,7 @@ import { consentFor } from '../src/domain/tracking';
 import type { StockItem } from '../src/domain/types';
 import { ortamKur, pgliteRpc, yeniDukkanRepo, type Ortam } from './destek/pgliteRepo';
 import { aracMusteriSozlesmesi } from './sozlesme/aracMusteri';
+import { cariMesajSozlesmesi } from './sozlesme/cariMesaj';
 import { isEmriSozlesmesi } from './sozlesme/isEmri';
 import { kalemTeklifSozlesmesi } from './sozlesme/kalemTeklif';
 import { takipSozlesmesi } from './sozlesme/takip';
@@ -36,22 +37,13 @@ describe('test ortamı', () => {
 });
 
 describe('Supabase repo: araç ve müşteri', () => {
-  aracMusteriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
-    // getCustomerBalance Task 5'te yazılır; o zaman bu satır silinir
-    atla: ['eski sahibin borcu yeni sahibe geçmez, yeni iş yeni sahibe yazılır'],
-  });
+  aracMusteriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
 });
 
 describe('Supabase repo: iş emri', () => {
   isEmriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
     atla: [
-      // getCustomerBalance: Task 5
-      'teslim edilince onaylı kalemler toplamı kadar borç oluşur',
-      'teslimden sonra iş emri kilitlenir, ikinci borç oluşmaz',
-      'teslimde ödeme borçtan büyük olabilir (eski borç da ödenir)',
-      // addPayment/getCustomerBalance: Task 5
-      'ödeme alınca bakiye düşer',
-      // getCashDay: Task 6 (bir kısmı getCustomerBalance: Task 5)
+      // getCashDay: Task 6 (Supabase karşılıkları aşağıda: ortam.q ile kasa kayıtları denetlenir)
       'ödemesiz teslim: borç = onaylı toplam, kasa girişi yok',
       'ödemeli teslim: borç + ödeme + nakit kasa girişi aynı anda yazılır',
       'bekleyen teklif varken teslim reddedilir, hiçbir kayıt yazılmaz',
@@ -183,10 +175,7 @@ describe('Supabase repo: iş emri', () => {
 });
 
 describe('Supabase repo: kalem ve teklif', () => {
-  kalemTeklifSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
-    // getCustomerBalance: Task 5
-    atla: ['reddedilen kalemler kayıtta kalır ama borca girmez'],
-  });
+  kalemTeklifSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
 
   async function hazirla(secenek: { kasaGorur?: boolean } = {}) {
     const sahip = await yeniDukkanRepo(ortam);
@@ -368,6 +357,119 @@ describe('Supabase repo: takip bağlantısı', () => {
     const metin = JSON.stringify(view);
     expect(metin).not.toContain('905550000051');
     expect(metin).not.toContain('51234');
+  });
+});
+
+describe('Supabase repo: cari ve mesaj', () => {
+  cariMesajSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo, {
+    // Dört test da stok, parçacı ya da getCashDay ister (Task 6). Karşılıkları aşağıda ve supabase/test/uygulama.test.mjs'de.
+    atla: [
+      'müşteri ödemesi kasaya aynı tutar ve yöntemle girer; ödeme silinince kasa girişi de silinir',
+      'borç kaydı ödeme gibi silinemez',
+      'parçacıya ödeme: parçacı borcu düşer, kasadan çıkar',
+      'elle girilen gider silinebilir',
+    ],
+  });
+
+  /** Aynı dükkânda, kasa yetkisi seçilebilir çalışan */
+  async function calisanEkle(dukkanId: string, kasaGorur: boolean) {
+    const id = randomUUID();
+    await ortam.kullaniciEkle(id, `calisan-${id}@test.test`);
+    await ortam.q(`insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol, kasa_gorur) values ($1, $2, 'calisan', $3)`, [
+      dukkanId,
+      id,
+      kasaGorur,
+    ]);
+    return createSupabaseRepo(pgliteRpc(ortam, id), dukkanId);
+  }
+
+  async function teslimEdilmisIsEmri(repo: Repo, plaka: string, telefon: string) {
+    const arac = await repo.createVehicle({
+      plate: plaka,
+      brand: 'Fiat',
+      model: 'Egea',
+      owner: { create: { name: 'Cari Müşteri', phone: telefon, whatsappConsent: true } },
+    });
+    const wo = await repo.openWorkOrder({ vehicleId: arac.id, complaint: 'Bakım' });
+    await repo.addItem({ workOrderId: wo.id, type: 'iscilik', description: 'İşçilik', qty: 1, unitPrice: 100000 });
+    return wo;
+  }
+
+  const kasaKayitlari = async (musteriId: string) =>
+    (await ortam.q(
+      `select k.yon, k.tutar::int as tutar, k.yontem, k.kategori, k.aciklama
+         from kasa_hareketleri k join cari_hareketler c on c.id = k.cari_hareket_id where c.musteri_id = $1 order by k.tarih`,
+      [musteriId],
+    )) as { yon: string; tutar: number; yontem: string; kategori: string; aciklama: string }[];
+
+  it('ödeme kasaya müşteri adıyla girer (Dexie ile aynı açıklama); ödeme silinince kasa girişi de gider', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    const wo = await teslimEdilmisIsEmri(repo, '42 CM 11', '0555 000 00 61');
+    await repo.setWorkOrderStatus(wo.id, 'teslim');
+    const p = await repo.addPayment({ customerId: wo.customerId, workOrderId: wo.id, amount: 150000, method: 'kart' });
+    expect(await kasaKayitlari(wo.customerId)).toEqual([
+      { yon: 'giris', tutar: 150000, yontem: 'kart', kategori: 'tahsilat', aciklama: 'Cari Müşteri' },
+    ]);
+    await repo.deletePayment(p.id);
+    expect(await kasaKayitlari(wo.customerId)).toEqual([]);
+    expect(await repo.getCustomerBalance(wo.customerId)).toBe(120000);
+  });
+
+  it('borç kaydı ödeme gibi silinemez', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    const wo = await teslimEdilmisIsEmri(repo, '42 CM 12', '0555 000 00 62');
+    await repo.setWorkOrderStatus(wo.id, 'teslim');
+    const borc = (await repo.getWorkOrderDetail(wo.id))!.ledger[0];
+    await expect(repo.deletePayment(borc.id)).rejects.toThrow('Sadece ödemeler');
+  });
+
+  it('teslimdeki tahsilat da müşteri adıyla kasaya girer; hatalı yöntemde Dexie metni ve hiçbir kayıt yok', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    const wo = await teslimEdilmisIsEmri(repo, '42 CM 13', '0555 000 00 63');
+    await expect(repo.deliverWorkOrder(wo.id, { amount: 100, method: 'cek' as never })).rejects.toThrow('Ödeme yöntemi hatalı.');
+    expect((await repo.getWorkOrderDetail(wo.id))!.workOrder.status).toBe('kabul');
+    await repo.deliverWorkOrder(wo.id, { amount: 50000, method: 'nakit' });
+    expect(await kasaKayitlari(wo.customerId)).toEqual([
+      { yon: 'giris', tutar: 50000, yontem: 'nakit', kategori: 'tahsilat', aciklama: 'Cari Müşteri' },
+    ]);
+  });
+
+  it('kasa yetkisiz çalışan tahsilat alabilir (ödeme ve teslimde) ama ödemeyi silemez; sahip siler', async () => {
+    const { repo: sahip, dukkanId } = await yeniDukkanRepo(ortam);
+    const calisan = await calisanEkle(dukkanId, false);
+    const wo = await teslimEdilmisIsEmri(sahip, '42 CM 14', '0555 000 00 64');
+    await calisan.deliverWorkOrder(wo.id, { amount: 20000, method: 'nakit' });
+    const p = await calisan.addPayment({ customerId: wo.customerId, amount: 30000, method: 'havale' });
+    expect(await calisan.getCustomerBalance(wo.customerId)).toBe(120000 - 50000);
+    expect((await kasaKayitlari(wo.customerId)).map((k) => k.tutar)).toEqual([20000, 30000]);
+    await expect(calisan.deletePayment(p.id)).rejects.toThrow('Kasa yetkiniz yok.');
+    expect(await calisan.getCustomerBalance(wo.customerId)).toBe(120000 - 50000);
+    await sahip.deletePayment(p.id);
+    expect(await sahip.getCustomerBalance(wo.customerId)).toBe(120000 - 20000);
+  });
+
+  it('başka dükkânın müşterisine ödeme ve mesaj yazılamaz; borçlular başka dükkânı göstermez', async () => {
+    const a = await yeniDukkanRepo(ortam);
+    const b = await yeniDukkanRepo(ortam);
+    const wo = await teslimEdilmisIsEmri(a.repo, '42 CM 15', '0555 000 00 65');
+    await a.repo.setWorkOrderStatus(wo.id, 'teslim');
+    await expect(b.repo.addPayment({ customerId: wo.customerId, amount: 100, method: 'nakit' })).rejects.toThrow('yetkiniz yok');
+    await expect(
+      b.repo.logMessage({ customerId: wo.customerId, templateKey: 'arac_hazir', text: 'x' }),
+    ).rejects.toThrow('yetkiniz yok');
+    expect(await b.repo.listDebtors()).toEqual([]);
+    expect((await a.repo.listDebtors()).map((d) => d.customer.id)).toEqual([wo.customerId]);
+  });
+
+  it('yazma abonelere haber verir; okuma vermez', async () => {
+    const { repo } = await yeniDukkanRepo(ortam);
+    let bildirim = 0;
+    repo.subscribe(() => bildirim++);
+    await repo.listTemplates();
+    await repo.listDebtors();
+    expect(bildirim).toBe(0);
+    await repo.updateTemplate('arac_hazir', { body: 'Yeni metin' });
+    expect(bildirim).toBe(1);
   });
 });
 

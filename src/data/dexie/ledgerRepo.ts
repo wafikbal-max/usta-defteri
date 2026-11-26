@@ -5,6 +5,7 @@ import { averageCollectionDays, customerBalance } from '../../domain/ledger';
 import type { Customer, ID, LedgerEntry } from '../../domain/types';
 import { nowISO } from '../../lib/id';
 import { RepoError, type Debtor, type PaymentInput, type Repo } from '../types';
+import { odemeYontemiDogrula } from '../ortak/dogrulama';
 import { assertAmount, type Ctx } from './context';
 
 export function ledgerRepo(
@@ -17,6 +18,7 @@ export function ledgerRepo(
     addPayment: (input) =>
       write(async () => {
         assertAmount(input.amount);
+        odemeYontemiDogrula(input.method);
         return rw(async () => {
           const customer = await mustGet(db.customers.get(input.customerId), 'Müşteri');
           return writePayment(ctx, customer, input);

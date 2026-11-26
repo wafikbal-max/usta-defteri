@@ -50,6 +50,12 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   teklif_sonuclanmis: 'Bu teklif zaten sonuçlanmış.',
   teklif_kapali: 'Bu teklif için zaten karar verilmiş.',
   takip_gecersiz: 'Bu bağlantının süresi dolmuş ya da geçersiz.',
+  // Cari ve mesaj (Dexie ledgerRepo.ts / dexieRepo.ts / workOrderRepo.ts ile aynı metinler)
+  odeme_bulunamadi: 'Ödeme bulunamadı.',
+  sadece_odeme_silinir: 'Sadece ödemeler silinebilir. Borç kaydı teslimden oluşur.',
+  odeme_yontemi_hatali: 'Ödeme yöntemi hatalı.',
+  sablon_bulunamadi: 'Şablon bulunamadı.',
+  mesaj_bos: 'Mesaj metni boş olamaz.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';

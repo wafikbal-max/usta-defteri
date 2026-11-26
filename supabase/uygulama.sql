@@ -458,7 +458,7 @@ begin
   end if;
   if p_tutar is not null then
     if p_tutar <= 0 then raise exception 'tutar_gecersiz'; end if;
-    if p_yontem is null or p_yontem not in ('nakit', 'kart', 'havale') then raise exception 'gecersiz_bilgi'; end if;
+    if p_yontem is null or p_yontem not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
   end if;
   -- TEMEL KURAL: borç = onaylı kalemlerin brüt toplamı (src/domain/rules.ts deliveryDebtAmount ile aynı)
   select coalesce(sum(kalem_brut(k.adet, k.birim_fiyat, k.kdv_orani)), 0) into v_borc
@@ -473,7 +473,7 @@ begin
   -- Takip linki teslimden 30 gün sonra geçersiz olur (src/domain/tracking.ts LINK_VALID_DAYS_AFTER_DELIVERY)
   update takip_linkleri set son_kullanma = v_an + interval '30 days' where is_emri_id = w.id and iptal is null;
   if p_tutar is not null then
-    perform tahsilat_kaydet(w.musteri_id, p_tutar, p_yontem, w.id, null);
+    perform tahsilat_yaz(w.musteri_id, p_tutar, p_yontem, w.id);
   end if;
 end $$;
 
@@ -865,4 +865,176 @@ begin
   insert into takip_linkleri (dukkan_id, token, is_emri_id, son_kullanma)
     values (w.dukkan_id, v_token, p_is_emri, w.teslim_tarihi + interval '30 days');
   return v_token;
+end $$;
+
+-- =====================================================================
+-- Cari, borçlular ve mesaj şablonları (Task 5)
+-- Kurallar Dexie repo ile aynı: src/data/dexie/ledgerRepo.ts, dexieRepo.ts (mesajlar), src/domain/ledger.ts
+-- =====================================================================
+
+-- İç yardımcı: müşteri tahsilatı = cari ödeme + aynı yöntemle kasa girişi (tek işlem).
+-- Plan 1 `tahsilat_kaydet` yazar; Dexie `writePayment` ile aynı olsun diye kasa açıklaması müşterinin adıdır
+-- (tahsilat_kaydet'in `p_not`'u cariye de not olarak yazılırdı; Dexie'de cari kaydında not yok).
+-- `addPayment` (odeme_ekle) ve teslimdeki tahsilat (is_emri_teslim_et) bunu kullanır.
+create or replace function tahsilat_yaz(p_musteri uuid, p_tutar bigint, p_yontem text, p_is_emri uuid default null,
+                                        p_tarih timestamptz default null) returns uuid
+  language plpgsql security definer set search_path = public as $$
+declare v_ad text; v_dukkan uuid; v_cari uuid;
+begin
+  select ad, dukkan_id into v_ad, v_dukkan from musteriler where id = p_musteri;
+  if v_dukkan is null then raise exception 'musteri_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  if coalesce(p_tutar, 0) <= 0 then raise exception 'tutar_gecersiz'; end if;
+  if p_yontem is null or p_yontem not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
+  v_cari := tahsilat_kaydet(p_musteri, p_tutar, p_yontem, p_is_emri, null);
+  update kasa_hareketleri set aciklama = v_ad where cari_hareket_id = v_cari;
+  if p_tarih is not null then
+    update cari_hareketler set tarih = p_tarih where id = v_cari;
+    update kasa_hareketleri set tarih = p_tarih where cari_hareket_id = v_cari;
+  end if;
+  return v_cari;
+end $$;
+
+-- addPayment: ödemeyi ve kasa girişini yazar, LedgerEntry döner. Kasa yetkisi gerekmez (spec §11: çalışan tahsilat alabilir).
+create or replace function odeme_ekle(p_musteri uuid, p_tutar bigint, p_yontem text, p_is_emri uuid default null,
+                                      p_tarih timestamptz default null) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare v_cari uuid := tahsilat_yaz(p_musteri, p_tutar, p_yontem, p_is_emri, p_tarih); c cari_hareketler;
+begin
+  select * into c from cari_hareketler where id = v_cari;
+  return j_cari(c);
+end $$;
+
+-- deletePayment: yalnız `odeme` türü; bağlı kasa girişi FK (on delete cascade) ile gider. Silme kasa yetkisi ister.
+create or replace function odeme_sil(p_cari uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare c cari_hareketler;
+begin
+  select * into c from cari_hareketler where id = p_cari;
+  if c.id is null then raise exception 'odeme_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(c.dukkan_id) then raise exception 'yetki_yok'; end if;
+  if not kasa_gorebilir_mi(c.dukkan_id) then raise exception 'kasa_yetkisi_yok'; end if;
+  if c.tur <> 'odeme' then raise exception 'sadece_odeme_silinir'; end if;
+  delete from cari_hareketler where id = c.id;
+end $$;
+
+-- Müşterinin cari kayıtları (bakiye ve ortalama tahsil süresi TypeScript'te domain/ledger.ts ile hesaplanır)
+create or replace function musteri_cari(p_musteri uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare v_dukkan uuid;
+begin
+  select dukkan_id into v_dukkan from musteriler where id = p_musteri;
+  if v_dukkan is null then return '[]'::jsonb; end if;
+  if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  return coalesce((select jsonb_agg(j_cari(c) order by c.tarih, c.olusturma, c.id)
+                     from cari_hareketler c where c.musteri_id = p_musteri), '[]'::jsonb);
+end $$;
+
+-- Veresiye listesi: yalnız bakiyesi > 0 olanlar, bakiyeye göre azalan. Cari kayıtları yalnız bu müşterilerin.
+create or replace function borclular(p_dukkan uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'customer', j_musteri(m),
+             'balance', b.bakiye,
+             'vehicles', coalesce((select jsonb_agg(j_arac(a) order by a.plaka)
+                                     from araclar a where a.dukkan_id = p_dukkan
+                                      and exists (select 1 from arac_sahiplikleri s where s.arac_id = a.id and s.musteri_id = m.id)), '[]'::jsonb),
+             'ledger', coalesce((select jsonb_agg(j_cari(c) order by c.tarih, c.olusturma, c.id)
+                                   from cari_hareketler c where c.musteri_id = m.id), '[]'::jsonb))
+           order by b.bakiye desc, m.ad, m.id)
+      from (select c.musteri_id, sum(case when c.tur = 'borc' then c.tutar else -c.tutar end)::bigint as bakiye
+              from cari_hareketler c where c.dukkan_id = p_dukkan group by c.musteri_id
+            having sum(case when c.tur = 'borc' then c.tutar else -c.tutar end) > 0) b
+      join musteriler m on m.id = b.musteri_id), '[]'::jsonb);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Mesaj şablonları ve kayıtları
+-- ---------------------------------------------------------------------
+alter table mesaj_sablonlari add column if not exists olusturma timestamptz not null default now();
+alter table mesaj_sablonlari add column if not exists guncelleme timestamptz not null default now();
+
+-- Varsayılan 6 şablon: metinler src/data/defaultTemplates.ts ile birebir aynı (test anahtarları karşılaştırır)
+create or replace function varsayilan_sablonlar() returns table (anahtar text, baslik text, govde text)
+  language sql immutable as $$
+  values
+    ('arac_hazir', E'Aracınız hazır',
+     E'Merhaba {musteri}, {plaka} plakalı aracınız hazır.\nYapılan iş: {is_ozeti}\nTutar: {tutar}\nServis fişi ve aracınızın durumu: {link}\nTeslim almak için bekliyoruz.\n{dukkan}'),
+    ('durum_guncelleme', E'Durum bilgisi',
+     E'Merhaba {musteri}, {plaka} plakalı aracınız üzerinde çalışmamız sürüyor.\nŞu ana kadar: {is_ozeti}\nBitince haber vereceğiz.\n{dukkan}'),
+    ('teklif_onay', E'Onay isteği',
+     E'Merhaba {musteri}, {plaka} plakalı aracınız için yapılması gerekenler:\n{is_ozeti}\nToplam: {tutar} (KDV dahil)\nAşağıdaki bağlantıdan inceleyip tek dokunuşla onaylayabilirsiniz:\n{link}\n{dukkan}'),
+    ('parca_geldi', E'Parça geldi',
+     E'Merhaba {musteri}, {plaka} plakalı aracınız için beklediğimiz parça geldi. Aracınızı getirebilirsiniz.\n{dukkan}'),
+    ('bakim_hatirlatma', E'Bakım hatırlatma',
+     E'Merhaba {musteri}, {plaka} plakalı aracınızın bakım zamanı yaklaştı. Uygun olduğunuz günü yazarsanız sıranızı ayarlayalım.\n{dukkan}'),
+    ('borc_hatirlatma', E'Borç hatırlatma',
+     E'Merhaba {musteri}, {dukkan} olarak küçük bir hatırlatma: güncel hesabınız {bakiye}. Uygun olduğunuzda ödeme yapabilirsiniz. Teşekkür ederiz.')
+$$;
+
+create or replace function varsayilan_sablonlari_ekle() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  insert into mesaj_sablonlari (dukkan_id, anahtar, baslik, govde)
+    select new.id, v.anahtar, v.baslik, v.govde from varsayilan_sablonlar() v
+    on conflict (dukkan_id, anahtar) do nothing;
+  return new;
+end $$;
+drop trigger if exists varsayilan_sablonlari_ekle on dukkanlar;
+create trigger varsayilan_sablonlari_ekle after insert on dukkanlar for each row execute function varsayilan_sablonlari_ekle();
+
+-- Önceden açılmış dükkânlara da eksik şablonları ekler (tekrar çalıştırılabilir)
+insert into mesaj_sablonlari (dukkan_id, anahtar, baslik, govde)
+  select d.id, v.anahtar, v.baslik, v.govde from dukkanlar d cross join varsayilan_sablonlar() v
+  on conflict (dukkan_id, anahtar) do nothing;
+
+create or replace function j_sablon(s mesaj_sablonlari) returns jsonb language sql immutable as $$
+  select jsonb_build_object(
+    'id', s.id, 'shopId', s.dukkan_id, 'createdAt', iso(s.olusturma), 'updatedAt', iso(s.guncelleme),
+    'key', s.anahtar, 'title', s.baslik, 'body', s.govde)
+$$;
+
+-- Sıra: varsayılan şablonların sırası
+create or replace function sablonlari_listele(p_dukkan uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  return coalesce((select jsonb_agg(j_sablon(s) order by coalesce((select v.sira from varsayilan_sablonlar() with ordinality as v(anahtar, baslik, govde, sira) where v.anahtar = s.anahtar), 99), s.anahtar)
+                     from mesaj_sablonlari s where s.dukkan_id = p_dukkan), '[]'::jsonb);
+end $$;
+
+-- p_bilgi: {title?, body?}. Boş gövde kabul edilmez (Dexie updateTemplate ile aynı).
+create or replace function sablon_guncelle(p_dukkan uuid, p_anahtar text, p_bilgi jsonb) returns void
+  language plpgsql security definer set search_path = public as $$
+declare s mesaj_sablonlari;
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  select * into s from mesaj_sablonlari where dukkan_id = p_dukkan and anahtar = p_anahtar;
+  if s.id is null then raise exception 'sablon_bulunamadi'; end if;
+  if p_bilgi ? 'body' and btrim(coalesce(p_bilgi->>'body', '')) = '' then raise exception 'mesaj_bos'; end if;
+  update mesaj_sablonlari set
+    baslik = case when p_bilgi ? 'title' then coalesce(p_bilgi->>'title', baslik) else baslik end,
+    govde = case when p_bilgi ? 'body' then p_bilgi->>'body' else govde end,
+    guncelleme = now()
+   where id = s.id;
+end $$;
+
+-- p_bilgi: {customerId, workOrderId?, templateKey, text}
+create or replace function mesaj_kaydet(p_bilgi jsonb) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare v_dukkan uuid; r mesaj_kayitlari;
+begin
+  select dukkan_id into v_dukkan from musteriler where id = (p_bilgi->>'customerId')::uuid;
+  if v_dukkan is null then raise exception 'musteri_bulunamadi'; end if;
+  if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  insert into mesaj_kayitlari (dukkan_id, musteri_id, is_emri_id, sablon_anahtari, metin)
+    values (v_dukkan, (p_bilgi->>'customerId')::uuid, (p_bilgi->>'workOrderId')::uuid, p_bilgi->>'templateKey', p_bilgi->>'text')
+    returning * into r;
+  return jsonb_build_object(
+    'id', r.id, 'shopId', r.dukkan_id, 'createdAt', iso(r.olusturma), 'updatedAt', iso(r.olusturma),
+    'customerId', r.musteri_id, 'templateKey', r.sablon_anahtari, 'text', r.metin)
+    || jsonb_strip_nulls(jsonb_build_object('workOrderId', r.is_emri_id));
 end $$;

@@ -3,6 +3,7 @@
  * Metinler kullanıcıya aynen gösterilir; iki repo aynı hatada aynı metni verir.
  * Supabase'de sunucu aynı kuralları ayrıca denetler (ikinci kapı).
  */
+import type { PaymentMethod } from '../../domain/types';
 import { RepoError, type ItemPatch, type NewItemInput } from '../types';
 
 /** Tutar doğrulaması: kuruş, tam sayı, sıfırdan büyük (`sifirOlur` ile sıfır da olur) */
@@ -10,6 +11,11 @@ export function tutariDogrula(tutar: number, ne = 'Tutar', sifirOlur = false): v
   if (!Number.isInteger(tutar) || tutar < 0 || (!sifirOlur && tutar === 0)) {
     throw new RepoError(`${ne} ${sifirOlur ? 'hatalı' : 'sıfırdan büyük olmalı'}.`);
   }
+}
+
+/** Ödeme yöntemi: nakit, kart ya da havale (teslimdeki tahsilat ve cari ödeme) */
+export function odemeYontemiDogrula(yontem: string): asserts yontem is PaymentMethod {
+  if (!['nakit', 'kart', 'havale'].includes(yontem)) throw new RepoError('Ödeme yöntemi hatalı.');
 }
 
 /**

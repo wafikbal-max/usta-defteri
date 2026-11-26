@@ -4,6 +4,7 @@
  */
 import { RepoError, type Repo } from '../types';
 import { aracMusteriBolumu, type AracMusteriBolumu } from './aracMusteri';
+import { cariMesajBolumu, type CariMesajBolumu } from './cariMesaj';
 import type { Canlilik } from './canlilik';
 import { isEmriBolumu, type IsEmriBolumu } from './isEmri';
 import { kalemTeklifBolumu, type KalemTeklifBolumu } from './kalemTeklif';
@@ -13,18 +14,9 @@ const hazirDegil = async (): Promise<never> => {
   throw new RepoError('Henüz hazır değil.');
 };
 
-type Bekleyen = Omit<Repo, keyof AracMusteriBolumu | keyof IsEmriBolumu | keyof KalemTeklifBolumu | 'subscribe'>;
+type Bekleyen = Omit<Repo, keyof AracMusteriBolumu | keyof IsEmriBolumu | keyof KalemTeklifBolumu | keyof CariMesajBolumu | 'subscribe'>;
 
 const bekleyen: Bekleyen = {
-  addPayment: hazirDegil,
-  deletePayment: hazirDegil,
-  getCustomerBalance: hazirDegil,
-  getAverageCollectionDays: hazirDegil,
-  listDebtors: hazirDegil,
-  listTemplates: hazirDegil,
-  getTemplate: hazirDegil,
-  updateTemplate: hazirDegil,
-  logMessage: hazirDegil,
   listStock: hazirDegil,
   getStockDetail: hazirDegil,
   saveStockItem: hazirDegil,
@@ -65,6 +57,7 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
     ...aracMusteriBolumu(rpc, dukkanId, yaz),
     ...isEmriBolumu(rpc, dukkanId, yaz),
     ...kalemTeklifBolumu(rpc, yaz),
+    ...cariMesajBolumu(rpc, dukkanId, yaz),
     ...bekleyen,
   };
 }
