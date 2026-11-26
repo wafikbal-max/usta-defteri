@@ -6,7 +6,7 @@
   border: 2px solid var(--plate-border);
   border-radius: 6px;
   overflow: hidden;
-  font-family: var(--font-display);
+  font-family: var(--font-plate);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -76,7 +76,7 @@
   border: 0;
   background: transparent;
   color: var(--plate-text);
-  font-family: var(--font-display);
+  font-family: var(--font-plate);
   font-weight: 700;
   font-size: 1em;
   letter-spacing: 0.04em;

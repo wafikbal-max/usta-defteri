@@ -26,7 +26,7 @@ export default defineConfig({
       },
       workbox: {
         // PDF fontları (public/fonts) ve PDF modülü de önbelleğe girsin: fiş internetsiz de üretilsin
-        globPatterns: ['**/*.{js,css,html,svg,png,ttf}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Google Fonts'u da önbelleğe al: sanayide internet kesik olabiliyor.
         runtimeCaching: [

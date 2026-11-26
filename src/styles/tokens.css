@@ -1,11 +1,21 @@
+/* Plaka görseli dar yazıyla kalır (yerel dosya, Google'a istek gitmez) */
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /*
  * Tasarım değişkenleri. Bütün renkler buradan gelir.
  * Tema: sistem ayarını izler; Ayarlar'dan "Açık"/"Koyu" seçilirse
  * <html data-theme="..."> ile zorlanır.
  */
 :root {
-  --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-plate: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
 
   --blue: #1f4fb4; /* plaka mavisi, ana renk */
   --blue-strong: #173d8f;
