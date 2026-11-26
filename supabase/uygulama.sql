@@ -886,6 +886,10 @@ begin
   if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
   if coalesce(p_tutar, 0) <= 0 then raise exception 'tutar_gecersiz'; end if;
   if p_yontem is null or p_yontem not in ('nakit', 'kart', 'havale') then raise exception 'odeme_yontemi_hatali'; end if;
+  -- İş emri aynı dükkânın ve aynı müşterinin olmalı (başka dükkân/müşteri emrine ödeme bağlanamaz)
+  if p_is_emri is not null and not exists (select 1 from is_emirleri where id = p_is_emri and dukkan_id = v_dukkan and musteri_id = p_musteri) then
+    raise exception 'is_emri_bulunamadi';
+  end if;
   v_cari := tahsilat_kaydet(p_musteri, p_tutar, p_yontem, p_is_emri, null);
   update kasa_hareketleri set aciklama = v_ad where cari_hareket_id = v_cari;
   if p_tarih is not null then
@@ -1030,6 +1034,11 @@ begin
   select dukkan_id into v_dukkan from musteriler where id = (p_bilgi->>'customerId')::uuid;
   if v_dukkan is null then raise exception 'musteri_bulunamadi'; end if;
   if not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  if btrim(coalesce(p_bilgi->>'text', '')) = '' then raise exception 'mesaj_bos'; end if;
+  if p_bilgi->>'workOrderId' is not null and not exists (select 1 from is_emirleri where id = (p_bilgi->>'workOrderId')::uuid
+                                                         and dukkan_id = v_dukkan and musteri_id = (p_bilgi->>'customerId')::uuid) then
+    raise exception 'is_emri_bulunamadi';
+  end if;
   insert into mesaj_kayitlari (dukkan_id, musteri_id, is_emri_id, sablon_anahtari, metin)
     values (v_dukkan, (p_bilgi->>'customerId')::uuid, (p_bilgi->>'workOrderId')::uuid, p_bilgi->>'templateKey', p_bilgi->>'text')
     returning * into r;

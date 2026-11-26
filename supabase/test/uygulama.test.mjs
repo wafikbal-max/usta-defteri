@@ -535,6 +535,21 @@ o.sonuc('kasa yetkili çalışan ödemeyi siler, bağlı kasa girişi de silinir
 const odS = (await odeme(U.sahipA, M.m1A, 500)).rows?.[0]?.s;
 o.sonuc('sahip ödemeyi siler', !(await odSil(U.sahipA, odS.id)).hata);
 
+// Düzeltme turu: iş emri sahiplik denetimi (odeme_ekle, mesaj_kaydet) ve boş mesaj
+const sayimCari = async () => (await o.q(`select (select count(*)::int from cari_hareketler) as c, (select count(*)::int from kasa_hareketleri) as k, (select count(*)::int from mesaj_kayitlari) as m`))[0];
+const once5 = await sayimCari();
+o.sonuc('B üyesi A müşterisine A\'nın iş emriyle ödeme bağlayamaz (yetki_yok), kayıt yok', hata(await odeme(U.sahipB, M.m1A, 100, 'nakit', woC.id), 'yetki_yok'));
+o.sonuc('B üyesi kendi müşterisine A\'nın iş emrini bağlayamaz → is_emri_bulunamadi, kayıt yok', hata(await odeme(U.sahipB, MB, 100, 'nakit', woC.id), 'is_emri_bulunamadi'));
+o.sonuc('A üyesi başka müşterinin (m2A) iş emrine m1A ödemesi bağlayamaz → is_emri_bulunamadi', hata(await odeme(U.sahipA, M.m1A, 100, 'nakit', wo1.id), 'is_emri_bulunamadi'));
+o.sonuc('A üyesi B\'nin iş emrini bağlayamaz', hata(await odeme(U.sahipA, M.m1A, 100, 'nakit', '00000000-0000-0000-0000-00000000ffff'), 'is_emri_bulunamadi'));
+o.sonuc('mesaj_kaydet: başka müşterinin iş emri → is_emri_bulunamadi', hata(await cagir(U.sahipA, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: M.m1A, workOrderId: wo1.id, templateKey: 'arac_hazir', text: 'x' })), 'is_emri_bulunamadi'));
+o.sonuc('mesaj_kaydet: boş metin → mesaj_bos', hata(await cagir(U.sahipA, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: M.m1A, templateKey: 'arac_hazir', text: '  ' })), 'mesaj_bos')
+  && hata(await cagir(U.sahipA, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: M.m1A, templateKey: 'arac_hazir' })), 'mesaj_bos'));
+o.sonuc('reddedilen denemeler hiçbir kayıt yazmadı', JSON.stringify(await sayimCari()) === JSON.stringify(once5), JSON.stringify([once5, await sayimCari()]));
+o.sonuc('kendi müşterisinin iş emrine ödeme bağlanır', !(await odeme(U.sahipA, woC.customerId, 100, 'nakit', woC.id)).hata);
+o.sonuc('mesaj_kaydet kendi iş emriyle çalışır', !(await cagir(U.sahipA, 'mesaj_kaydet', `$1::jsonb`, JSON.stringify({ customerId: woC.customerId, workOrderId: woC.id, templateKey: 'arac_hazir', text: 'x' }))).hata);
+
+
 // iç yardımcı ve anon
 o.sonuc('tahsilat_yaz istemciden çağrılamaz', !!(await o.olarak(U.sahipA, `select tahsilat_yaz($1, 100, 'nakit', null, null)`, [M.m1A])).hata);
 for (const [ad, sql, p] of [
