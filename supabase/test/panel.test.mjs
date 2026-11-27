@@ -1,5 +1,5 @@
 // Plan 3: web paneli fonksiyonları — sayfalı listeler, sayaç, müşteri detayı, maliyet, çalışanlar, davetler. RLS ve yetki.
-import { kur } from './ortam.mjs';
+import { kur, engellendi } from './ortam.mjs';
 import { U, D, M, A, dukkanlariKur, musterileriKur } from './ornek.mjs';
 
 const o = await kur();
@@ -104,5 +104,92 @@ o.sonuc('kasa yetkili çalışan geçmişi okur',
   ((await o.olarak(U.kasaciA, `select count(*)::int as n from gun_sonu_gecmisi`)).rows?.[0]?.n ?? -1) === 1);
 o.sonuc('üye gün sonu geçmişine doğrudan yazamaz',
   !!(await o.olarak(U.sahipA, `insert into gun_sonu_gecmisi (dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, kapanis) values ($1, '2026-11-21', 0, 0, 0, now())`, [D.A])).hata);
+
+// ---------- Task 8: çalışan daveti ve yetkiler ----------
+{
+  const YENI = '00000000-0000-0000-0000-0000000008a1';
+  const DIGER = '00000000-0000-0000-0000-0000000008a2';
+  await o.kullaniciEkle(YENI, 'yeni.calisan@test.test');
+  await o.kullaniciEkle(DIGER, 'diger.calisan@test.test');
+  const davetEt = (kim, dukkan, ad, eposta, kasa) =>
+    cagir(kim, 'calisan_davet_et', '$1::uuid, $2::text, $3::text, $4::boolean', dukkan, ad, eposta, kasa);
+  const kullan = (eposta, kod, kim) => o.servis('select calisan_davet_kullan($1, $2, $3::uuid) as s', [eposta, kod, kim]);
+  const kontrol = async (eposta, kod) => (await o.servis('select calisan_davet_kontrol($1, $2) as s', [eposta, kod])).rows?.[0]?.s;
+  const uyelik = async (kim) => deger(await o.olarak(kim, 'select uyeliklerim() as s')) ?? [];
+
+  o.sonuc('müşteri iç adresi davet edilemez',
+    hata(await davetEt(U.sahipA, D.A, 'X', 'm905@musteri.usta-defteri.invalid', false), 'eposta_gecersiz'));
+  o.sonuc('biçimsiz e-posta davet edilemez', hata(await davetEt(U.sahipA, D.A, 'X', 'kotu', false), 'eposta_gecersiz'));
+  o.sonuc('aktif üye tekrar davet edilemez', hata(await davetEt(U.sahipA, D.A, 'X', 'CALISANA@test.test', false), 'zaten_uye'));
+  o.sonuc('çalışan davet edemez', hata(await davetEt(U.calisanA, D.A, 'X', 'a@b.co', false), 'yetki_yok'));
+  o.sonuc('kasa yetkili çalışan da davet edemez', hata(await davetEt(U.kasaciA, D.A, 'X', 'a@b.co', false), 'yetki_yok'));
+  o.sonuc('B sahibi A için davet edemez', hata(await davetEt(U.sahipB, D.A, 'X', 'a@b.co', false), 'yetki_yok'));
+
+  const r = await davetEt(U.sahipA, D.A, 'Yeni Çalışan', ' Yeni.Calisan@TEST.test ', true);
+  const davet = deger(r);
+  o.sonuc('sahip davet eder, 6 haneli kod döner', /^[0-9]{6}$/.test(davet?.kod ?? '') && !!davet?.sonKullanma && !!davet?.davetId, r.hata);
+  o.sonuc('kodun kendisi saklanmaz',
+    (await o.q(`select count(*)::int as n from calisan_davetleri where kod_ozeti = $1`, [davet?.kod]))[0].n === 0);
+  const liste = deger(await cagir(U.sahipA, 'calisan_davetleri_listele', '$1::uuid', D.A)) ?? [];
+  o.sonuc('bekleyen davet listede (küçük harf e-posta)',
+    liste.length === 1 && liste[0].eposta === 'yeni.calisan@test.test' && liste[0].kasaGorur === true && !('kod' in liste[0]), JSON.stringify(liste));
+  o.sonuc('çalışan davet listesini göremez', hata(await cagir(U.calisanA, 'calisan_davetleri_listele', '$1::uuid', D.A), 'yetki_yok'));
+  o.sonuc('üye calisan_davetleri tablosunu doğrudan okuyamaz',
+    engellendi(await o.olarak(U.sahipA, `select id from calisan_davetleri`)));
+
+  o.sonuc('authenticated calisan_davet_kontrol çağıramaz',
+    !!(await o.olarak(YENI, 'select calisan_davet_kontrol($1, $2)', ['yeni.calisan@test.test', davet?.kod])).hata);
+  o.sonuc('authenticated calisan_davet_kullan çağıramaz',
+    !!(await o.olarak(YENI, 'select calisan_davet_kullan($1, $2, $3::uuid)', ['yeni.calisan@test.test', davet?.kod, YENI])).hata);
+  o.sonuc('kontrol doğru kodda true ve tüketmez',
+    (await kontrol('yeni.calisan@test.test', davet?.kod)) === true && (await kontrol('yeni.calisan@test.test', davet?.kod)) === true);
+  o.sonuc('kontrol yanlış e-postada false', (await kontrol('diger.calisan@test.test', davet?.kod)) === false);
+
+  const davetB = deger(await davetEt(U.sahipB, D.B, 'Diğer', 'diger.calisan@test.test', false));
+  o.sonuc("A'nın kodu B davetindeki e-postayla kullanılamaz", hata(await kullan('diger.calisan@test.test', davet?.kod, DIGER), 'davet_gecersiz'));
+
+  const k = await kullan('yeni.calisan@test.test', davet?.kod, YENI);
+  o.sonuc('calisan_davet_kullan dükkân kimliğini döner', k.rows?.[0]?.s === D.A, k.hata);
+  const uy = await uyelik(YENI);
+  o.sonuc("yeni üye uyeliklerim()'de calisan + kasaGorur + ad",
+    uy.length === 1 && uy[0].rol === 'calisan' && uy[0].kasaGorur === true && uy[0].ad === 'Yeni Çalışan', JSON.stringify(uy));
+  o.sonuc('aynı kod ikinci kez → davet_gecersiz', hata(await kullan('yeni.calisan@test.test', davet?.kod, YENI), 'davet_gecersiz'));
+  o.sonuc('kullanılan davet listeden düşer',
+    (deger(await cagir(U.sahipA, 'calisan_davetleri_listele', '$1::uuid', D.A)) ?? []).length === 0);
+
+  await o.q(`update calisan_davetleri set son_kullanma = now() - interval '1 minute' where id = $1`, [davetB?.davetId]);
+  o.sonuc('süresi dolmuş davet kullanılamaz', hata(await kullan('diger.calisan@test.test', davetB?.kod, DIGER), 'davet_gecersiz'));
+
+  const d1 = deger(await davetEt(U.sahipA, D.A, 'Üç', 'uc@test.test', false));
+  const d2 = deger(await davetEt(U.sahipA, D.A, 'Üç', 'uc@test.test', false));
+  o.sonuc('aynı e-postaya yeni davet eskisini kapatır', d1?.kod === d2?.kod || (await kontrol('uc@test.test', d1?.kod)) === false);
+  o.sonuc('çalışan daveti iptal edemez', hata(await cagir(U.calisanA, 'calisan_daveti_iptal', '$1::uuid', d2?.davetId), 'yetki_yok'));
+  await cagir(U.sahipA, 'calisan_daveti_iptal', '$1::uuid', d2?.davetId);
+  o.sonuc('iptal edilen davet kullanılamaz', (await kontrol('uc@test.test', d2?.kod)) === false);
+
+  const uyeler = deger(await cagir(U.sahipA, 'calisanlari_listele', '$1::uuid', D.A)) ?? [];
+  o.sonuc('calisanlari_listele yalnız A üyeleri ve e-posta',
+    uyeler.length === 4 && !uyeler.some((x) => x.kullaniciId === U.sahipB) && uyeler.some((x) => x.eposta === 'sahipA@test.test'), JSON.stringify(uyeler));
+  o.sonuc('çalışan listeyi göremez', hata(await cagir(U.calisanA, 'calisanlari_listele', '$1::uuid', D.A), 'yetki_yok'));
+  const guncelle = (kim, hedef, bilgi) => cagir(kim, 'calisan_guncelle', '$1::uuid, $2::uuid, $3::jsonb', D.A, hedef, JSON.stringify(bilgi));
+  o.sonuc('çalışan calisan_guncelle çağıramaz', hata(await guncelle(U.kasaciA, U.calisanA, { kasaGorur: true }), 'yetki_yok'));
+  o.sonuc('sahip kendini güncelleyemez', hata(await guncelle(U.sahipA, U.sahipA, { kasaGorur: false }), 'kendini_degistiremez'));
+  o.sonuc('B sahibi A çalışanını güncelleyemez', hata(await guncelle(U.sahipB, U.calisanA, { aktif: false }), 'yetki_yok'));
+
+  o.sonuc('kasaGorur:false → kasa_gunu kasa_yetkisi_yok',
+    !(await guncelle(U.sahipA, YENI, { kasaGorur: false })).hata &&
+    hata(await cagir(YENI, 'kasa_gunu', `$1::uuid, '2026-11-20'::date`, D.A), 'kasa_yetkisi_yok'));
+  o.sonuc('ad güncellenir', !(await guncelle(U.sahipA, YENI, { ad: 'Yeni Ad' })).hata && (await uyelik(YENI))[0]?.ad === 'Yeni Ad');
+  o.sonuc('boş ad reddedilir', hata(await guncelle(U.sahipA, YENI, { ad: '  ' }), 'gecersiz_bilgi'));
+  o.sonuc('aktif:false → araclari_listele yetki_yok, üyelik düşer',
+    !(await guncelle(U.sahipA, YENI, { aktif: false })).hata &&
+    hata(await cagir(YENI, 'araclari_listele', '$1::uuid', D.A), 'yetki_yok') && (await uyelik(YENI)).length === 0);
+  o.sonuc('pasif üye listede aktif:false görünür',
+    (deger(await cagir(U.sahipA, 'calisanlari_listele', '$1::uuid', D.A)) ?? []).find((x) => x.kullaniciId === YENI)?.aktif === false);
+
+  const d3 = deger(await davetEt(U.sahipA, D.A, 'Geri', 'yeni.calisan@test.test', false));
+  o.sonuc('pasif üye yeniden davet edilir ve aktif olur',
+    !!d3?.kod && !(await kullan('yeni.calisan@test.test', d3.kod, YENI)).hata && (await uyelik(YENI))[0]?.kasaGorur === false);
+}
 
 o.bitir();

@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → izinler (altısı da).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → izinler (yedisi de).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -59,3 +59,8 @@ revoke execute on function hesap_baska_dukkanda_mi(uuid, uuid) from authenticate
 revoke execute on function hesap_oturumlarini_kapat(uuid) from authenticated;
 revoke execute on function hesap_kimligi_bul(text) from authenticated;
 revoke execute on function davet_kullan_kurtarma(text, text, uuid) from authenticated;
+-- Çalışan daveti (Plan 3): yalnız Edge Function calisan-katil (service_role); kod yardımcıları iç kullanım
+revoke execute on function calisan_davet_kontrol(text, text) from authenticated;
+revoke execute on function calisan_davet_kullan(text, text, uuid) from authenticated;
+revoke execute on function calisan_davet_eslesen(text, text) from authenticated;
+revoke execute on function calisan_davet_kod_ozeti(uuid, text) from authenticated;

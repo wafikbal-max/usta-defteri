@@ -178,6 +178,10 @@ alter table gun_sonu_gecmisi enable row level security;
 drop policy if exists gun_sonu_gecmisi_kasa_okur on gun_sonu_gecmisi;
 create policy gun_sonu_gecmisi_kasa_okur on gun_sonu_gecmisi for select to authenticated using (kasa_gorebilir_mi(dukkan_id));
 
+-- Çalışan davetleri (Plan 3): doğrudan erişim yok (politika yok); yalnız panel.sql fonksiyonları
+alter table calisan_davetleri enable row level security;
+revoke all on calisan_davetleri from anon, authenticated;
+
 -- Cari: üyeler görür ve ekler (tahsilat); düzeltme/silme kasa yetkisinde
 alter table cari_hareketler enable row level security;
 drop policy if exists cari_uye_okur on cari_hareketler;

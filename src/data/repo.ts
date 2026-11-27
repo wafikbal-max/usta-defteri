@@ -7,6 +7,7 @@
  * Bileşenler değişmez, çünkü hepsi buradan "repo"yu alır.
  */
 import { createDexieRepo } from './dexie/dexieRepo';
+import type { HesapRepo } from './hesap';
 import type { Repo } from './types';
 
 /**
@@ -20,4 +21,12 @@ export function repoyuAyarla(r: Repo): void {
   repo = r;
 }
 
+/** Çalışanlar ve davetler: yalnız bulutta (usta girişinde ayarlanır). Demo ve çıkışta null. */
+export let hesapRepo: HesapRepo | null = null;
+
+export function hesapRepoyuAyarla(r: HesapRepo | null): void {
+  hesapRepo = r;
+}
+
 export * from './types';
+export type { Calisan, CalisanDaveti, HesapRepo, UretilenDavet } from './hesap';

@@ -254,3 +254,141 @@ begin
              order by k.olusturma, k.id
              limit 100) x), '[]'::jsonb);
 end $$;
+
+-- =====================================================================
+-- Çalışanlar ve çalışan davetleri (yalnız sahip yönetir)
+-- =====================================================================
+-- Kod özeti: davet kimliği + kod (müşteri davetindeki davet_kod_ozeti'nin eşi)
+create or replace function calisan_davet_kod_ozeti(p_davet uuid, p_kod text) returns text
+  language sql immutable set search_path = public, extensions as $$
+  select encode(extensions.digest(p_davet::text || ':' || p_kod, 'sha256'), 'hex')
+$$;
+
+-- E-posta + kod için geçerli (kullanılmamış, süresi dolmamış) en yeni davet. Yalnız iç yardımcı.
+create or replace function calisan_davet_eslesen(p_eposta text, p_kod text) returns uuid
+  language sql stable set search_path = public, extensions as $$
+  select id from calisan_davetleri
+   where eposta = lower(trim(p_eposta)) and kullanildi is null and son_kullanma > now()
+     and kod_ozeti = calisan_davet_kod_ozeti(id, p_kod)
+   order by olusturma desc limit 1
+$$;
+
+create or replace function calisanlari_listele(p_dukkan uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_sahibi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'kullaniciId', u.kullanici_id,
+             'ad', coalesce(nullif(trim(u.ad), ''), split_part(coalesce(a.email, ''), '@', 1)),
+             'eposta', coalesce(a.email, ''),
+             'rol', u.rol,
+             'kasaGorur', (u.rol = 'sahip' or u.kasa_gorur),
+             'aktif', u.aktif)
+           order by (u.rol = 'sahip') desc, u.aktif desc, lower(coalesce(u.ad, a.email)), u.kullanici_id)
+      from dukkan_uyeleri u left join auth.users a on a.id = u.kullanici_id
+     where u.dukkan_id = p_dukkan), '[]'::jsonb);
+end $$;
+
+-- Davet üretir: { davetId, kod, sonKullanma }. Kod bir kez gösterilir; aynı e-postanın açık daveti kapanır.
+create or replace function calisan_davet_et(p_dukkan uuid, p_ad text, p_eposta text, p_kasa_gorur boolean) returns jsonb
+  language plpgsql security definer set search_path = public, extensions as $$
+declare v_eposta text := lower(trim(coalesce(p_eposta, ''))); v_ad text := trim(coalesce(p_ad, ''));
+        v_kod text; v_id uuid := gen_random_uuid(); v_son timestamptz;
+begin
+  if not dukkan_sahibi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if v_eposta !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or v_eposta like '%.invalid' then raise exception 'eposta_gecersiz'; end if;
+  if v_ad = '' then raise exception 'gecersiz_bilgi'; end if;
+  if exists (select 1 from dukkan_uyeleri u join auth.users a on a.id = u.kullanici_id
+              where u.dukkan_id = p_dukkan and u.aktif and lower(a.email) = v_eposta) then
+    raise exception 'zaten_uye';
+  end if;
+  -- Dükkân satırını kilitle: paralel davetler tek geçerli kod bırakır
+  perform 1 from dukkanlar where id = p_dukkan for update;
+  update calisan_davetleri set son_kullanma = least(son_kullanma, now())
+   where dukkan_id = p_dukkan and eposta = v_eposta and kullanildi is null and son_kullanma > now();
+  v_kod := lpad((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000)::text, 6, '0');
+  insert into calisan_davetleri (id, dukkan_id, ad, eposta, kasa_gorur, kod_ozeti, olusturan)
+    values (v_id, p_dukkan, v_ad, v_eposta, coalesce(p_kasa_gorur, false), calisan_davet_kod_ozeti(v_id, v_kod), auth.uid())
+  returning son_kullanma into v_son;
+  return jsonb_build_object('davetId', v_id, 'kod', v_kod, 'sonKullanma', v_son);
+end $$;
+
+-- Bekleyen (kullanılmamış, süresi dolmamış) davetler; kod ve özeti dönmez
+create or replace function calisan_davetleri_listele(p_dukkan uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_sahibi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', id, 'ad', ad, 'eposta', eposta, 'kasaGorur', kasa_gorur, 'sonKullanma', son_kullanma)
+           order by olusturma desc, id)
+      from calisan_davetleri
+     where dukkan_id = p_dukkan and kullanildi is null and son_kullanma > now()), '[]'::jsonb);
+end $$;
+
+create or replace function calisan_daveti_iptal(p_davet uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v_dukkan uuid;
+begin
+  select dukkan_id into v_dukkan from calisan_davetleri where id = p_davet;
+  if v_dukkan is null or not dukkan_sahibi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  update calisan_davetleri set son_kullanma = least(son_kullanma, now()) where id = p_davet and kullanildi is null;
+end $$;
+
+-- Bilgi anahtarları: kasaGorur, aktif (boolean), ad (boş olmayan metin). Sahip kendini ve başka sahibi değiştiremez.
+create or replace function calisan_guncelle(p_dukkan uuid, p_kullanici uuid, p_bilgi jsonb) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v_rol text;
+begin
+  if not dukkan_sahibi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if p_kullanici = auth.uid() then raise exception 'kendini_degistiremez'; end if;
+  select rol into v_rol from dukkan_uyeleri where dukkan_id = p_dukkan and kullanici_id = p_kullanici for update;
+  if v_rol is null then raise exception 'calisan_bulunamadi'; end if;
+  if v_rol = 'sahip' then raise exception 'sahip_degistirilemez'; end if;
+  if jsonb_typeof(coalesce(p_bilgi, 'null'::jsonb)) <> 'object'
+     or (p_bilgi ? 'kasaGorur' and jsonb_typeof(p_bilgi->'kasaGorur') <> 'boolean')
+     or (p_bilgi ? 'aktif' and jsonb_typeof(p_bilgi->'aktif') <> 'boolean')
+     or (p_bilgi ? 'ad' and (jsonb_typeof(p_bilgi->'ad') <> 'string' or trim(p_bilgi->>'ad') = '')) then
+    raise exception 'gecersiz_bilgi';
+  end if;
+  update dukkan_uyeleri set
+    kasa_gorur = case when p_bilgi ? 'kasaGorur' then (p_bilgi->>'kasaGorur')::boolean else kasa_gorur end,
+    aktif = case when p_bilgi ? 'aktif' then (p_bilgi->>'aktif')::boolean else aktif end,
+    ad = case when p_bilgi ? 'ad' then trim(p_bilgi->>'ad') else ad end
+   where dukkan_id = p_dukkan and kullanici_id = p_kullanici;
+end $$;
+
+-- Yalnız service_role (Edge Function calisan-katil): kodu TÜKETMEDEN bakar
+create or replace function calisan_davet_kontrol(p_eposta text, p_kod text) returns boolean
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  return calisan_davet_eslesen(p_eposta, p_kod) is not null;
+end $$;
+revoke execute on function calisan_davet_kontrol(text, text) from public, anon, authenticated;
+
+-- Yalnız service_role: kodu tüketir, hesabı dükkâna çalışan olarak bağlar (pasif üyelik yeniden aktif olur).
+-- Hesabın e-postası davetteki e-posta olmalı. Dükkân kimliğini döner.
+create or replace function calisan_davet_kullan(p_eposta text, p_kod text, p_kullanici uuid) returns uuid
+  language plpgsql security definer set search_path = public as $$
+declare v_eposta text := lower(trim(coalesce(p_eposta, ''))); v_davet calisan_davetleri;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'yetki_yok'; end if;
+  if p_kullanici is null then raise exception 'davet_gecersiz'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('hesap:' || p_kullanici::text, 0));
+  if not exists (select 1 from auth.users where id = p_kullanici and lower(email) = v_eposta) then
+    raise exception 'davet_gecersiz';
+  end if;
+  -- Tek ve koşullu UPDATE: aynı kod eşzamanlı iki istekte yalnız bir kez başarılı olur
+  update calisan_davetleri set kullanildi = now()
+   where id = calisan_davet_eslesen(v_eposta, p_kod) and kullanildi is null and son_kullanma > now()
+  returning * into v_davet;
+  if v_davet.id is null then raise exception 'davet_gecersiz'; end if;
+  insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol, kasa_gorur, aktif, ad)
+    values (v_davet.dukkan_id, p_kullanici, 'calisan', v_davet.kasa_gorur, true, v_davet.ad)
+  on conflict (dukkan_id, kullanici_id) do update
+    set aktif = true, kasa_gorur = excluded.kasa_gorur, ad = excluded.ad
+    where dukkan_uyeleri.rol = 'calisan';
+  return v_davet.dukkan_id;
+end $$;
+revoke execute on function calisan_davet_kullan(text, text, uuid) from public, anon, authenticated;

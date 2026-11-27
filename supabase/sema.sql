@@ -344,6 +344,25 @@ create table if not exists gun_sonu_gecmisi (
 );
 create index if not exists gun_sonu_gecmisi_gun on gun_sonu_gecmisi (dukkan_id, gun);
 
+-- Çalışan adı (Plan 3): sahip davet ederken yazar; çalışanlar ekranında görünür
+alter table dukkan_uyeleri add column if not exists ad text;
+
+-- Çalışan davetleri (Plan 3). Kodun kendisi saklanmaz, yalnız özeti. Yalnız security definer fonksiyonlar erişir.
+create table if not exists calisan_davetleri (
+  id uuid primary key default gen_random_uuid(),
+  dukkan_id uuid not null references dukkanlar on delete cascade,
+  ad text not null check (length(trim(ad)) > 0),
+  eposta text not null,
+  kasa_gorur boolean not null default false,
+  kod_ozeti text not null,
+  son_kullanma timestamptz not null default now() + interval '7 days',
+  kullanildi timestamptz,
+  olusturan uuid references auth.users on delete set null,
+  olusturma timestamptz not null default now()
+);
+create index if not exists calisan_davetleri_eposta on calisan_davetleri (eposta);
+create index if not exists calisan_davetleri_dukkan on calisan_davetleri (dukkan_id);
+
 create table if not exists mesaj_sablonlari (
   id uuid primary key default gen_random_uuid(),
   dukkan_id uuid not null references dukkanlar on delete cascade,

@@ -75,6 +75,12 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   tarih_gecersiz: 'Tarih hatalı.',
   sayilan_gecersiz: 'Sayılan para hatalı.',
   gun_kapali: 'Bu gün zaten kapatılmış.',
+  // Çalışanlar ve davetler (Plan 3)
+  eposta_gecersiz: 'E-posta geçersiz.',
+  zaten_uye: 'Bu e-posta zaten dükkânınızda çalışıyor.',
+  kendini_degistiremez: 'Kendi hesabınızı buradan değiştiremezsiniz.',
+  sahip_degistirilemez: 'Dükkân sahibi değiştirilemez.',
+  calisan_bulunamadi: 'Çalışan bulunamadı.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';
