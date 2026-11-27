@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { repo, type ShopPatch } from '../../data/repo';
+import { useNavigate } from 'react-router-dom';
+import { hesapRepo, repo, type ShopPatch } from '../../data/repo';
 import { SAMPLE_TEMPLATE_VARS } from '../../data/defaultTemplates';
 import type { MessageTemplate } from '../../domain/types';
 import { useQuery } from '../../hooks/useQuery';
@@ -17,6 +18,7 @@ export function SettingsScreen() {
   const run = useAction();
   const confirm = useConfirm();
   const oturum = useOturum();
+  const navigate = useNavigate();
   const { data: templates = [] } = useQuery(() => repo.listTemplates(), []);
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
   const [theme, setThemeState] = useState<ThemeChoice>(getTheme());
@@ -95,6 +97,11 @@ export function SettingsScreen() {
         </Section>
       ) : (
         <Section title="Hesap">
+          {oturum.tur === 'usta' && oturum.uyelik.rol === 'sahip' && hesapRepo && (
+            <Button block onClick={() => navigate('/ayarlar/calisanlar')}>
+              Çalışanlar
+            </Button>
+          )}
           <Button block onClick={() => void run(() => oturum.cikis())}>
             Çıkış yap
           </Button>

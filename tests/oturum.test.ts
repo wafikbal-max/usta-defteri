@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RepoError } from '../src/data/types';
-import { girisHatasiniCevir, oturumDenetleyicisi, oturumDurumunuBelirle, oturumuYukle, type MusteriKaydi, type Uyelik } from '../src/giris/oturum';
+import { calisanHatasiniCevir, girisHatasiniCevir, oturumDenetleyicisi, oturumDurumunuBelirle, oturumuYukle, type MusteriKaydi, type Uyelik } from '../src/giris/oturum';
 
 const uA: Uyelik = { dukkanId: 'dA', dukkanAdi: 'A Servis', rol: 'sahip', kasaGorur: true };
 const uB: Uyelik = { dukkanId: 'dB', dukkanAdi: 'B Servis', rol: 'calisan', kasaGorur: false };
@@ -97,5 +97,17 @@ describe('dükkân değiştirme', () => {
     const d = oturumDurumunuBelirle([uA, uB], [], 'dB');
     expect(d.tur).toBe('usta');
     expect(oturumDurumunuBelirle([uA, uB], [], null)).toEqual({ tur: 'dukkan_sec', uyelikler: [uA, uB] });
+  });
+});
+
+describe('calisanHatasiniCevir', () => {
+  it('anahtarları Türkçe metne çevirir', () => {
+    expect(calisanHatasiniCevir('eposta_gecersiz')).toBe('E-posta geçersiz.');
+    expect(calisanHatasiniCevir('davet_gecersiz')).toBe('Kod ya da e-posta yanlış. Dükkân sahibinden yeni kod isteyin.');
+    expect(calisanHatasiniCevir('sifre_yanlis')).toBe('Bu e-postayla hesabınız var: mevcut şifrenizi yazın.');
+    expect(calisanHatasiniCevir('cok_deneme')).toBe('Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.');
+    expect(calisanHatasiniCevir('sifre_kisa')).toBe('Şifre en az 8 karakter olmalı.');
+    expect(calisanHatasiniCevir('FunctionsFetchError Failed to fetch')).toBe('Bağlantı yok.');
+    expect(calisanHatasiniCevir('baska')).toBe('Giriş yapılamadı. Tekrar deneyin.');
   });
 });

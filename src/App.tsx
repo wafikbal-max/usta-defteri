@@ -14,7 +14,9 @@ import { VehicleDetailScreen } from './screens/vehicles/VehicleDetailScreen';
 import { VehiclesScreen } from './screens/vehicles/VehiclesScreen';
 import { WorkOrderDetailScreen } from './screens/workOrders/WorkOrderDetailScreen';
 import { WorkOrdersScreen } from './screens/workOrders/WorkOrdersScreen';
+import { CalisanKatil } from './giris/CalisanKatil';
 import { DukkanSec } from './giris/DukkanSec';
+import { CalisanlarSayfasi } from './panel/CalisanlarSayfasi';
 import { GirisEkrani } from './giris/GirisEkrani';
 import { MusteriBekleme } from './giris/MusteriBekleme';
 import { OturumSaglayici, useOturum } from './giris/oturum';
@@ -38,6 +40,8 @@ export function App() {
         <Routes>
           {/* Girişsiz açılan sayfa: müşterinin takip bağlantısı */}
           <Route path="/takip/:token" element={<TrackingScreen />} />
+          {/* Girişsiz: çalışan davet koduyla katılır */}
+          <Route path="/calisan-katil" element={<CalisanKatil />} />
 
           {/* Diğer her şey oturum durumuna göre: demo/usta → uygulama, değilse giriş ekranları */}
           <Route element={<OturumKapisi />}>
@@ -60,6 +64,7 @@ export function App() {
             <Route path="/dukkan/parcacilar" element={<SuppliersScreen />} />
             <Route path="/dukkan/parcaci/:id" element={<SupplierDetailScreen />} />
             <Route path="/ayarlar" element={<SettingsScreen />} />
+            <Route path="/ayarlar/calisanlar" element={<CalisanlarSayfasi />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           </Route>

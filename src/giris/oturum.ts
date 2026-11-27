@@ -71,6 +71,24 @@ export function musteriHatasiniCevir(kodVeyaMesaj: string): string {
   return 'Giriş yapılamadı. Tekrar deneyin.';
 }
 
+/** Çalışan katılımı (calisan-katil hata anahtarı ya da Supabase giriş hatası) → Türkçe metin */
+export function calisanHatasiniCevir(kodVeyaMesaj: string): string {
+  switch (kodVeyaMesaj) {
+    case 'eposta_gecersiz':
+      return 'E-posta geçersiz.';
+    case 'davet_gecersiz':
+      return 'Kod ya da e-posta yanlış. Dükkân sahibinden yeni kod isteyin.';
+    case 'sifre_yanlis':
+      return 'Bu e-postayla hesabınız var: mevcut şifrenizi yazın.';
+    case 'cok_deneme':
+    case 'sifre_kisa':
+    case 'tekrar_deneyin':
+      return musteriHatasiniCevir(kodVeyaMesaj);
+  }
+  if (/Invalid login credentials/i.test(kodVeyaMesaj)) return 'E-posta ya da şifre yanlış.';
+  return musteriHatasiniCevir(kodVeyaMesaj);
+}
+
 export interface OturumRpc {
   cagir<T>(fonksiyon: string): Promise<T>;
 }
