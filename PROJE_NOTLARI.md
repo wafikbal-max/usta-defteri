@@ -48,7 +48,12 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 
 ## Sıradaki iş
 
-1. **Plan 2 uçtan uca deneme** (kullanıcıyla): usta girişi → araç → iş emri → kalem → teklif → teslim + ödeme → kasa;
-   takip linki girişsiz; test müşterisine davet → müşteri girişi; 6 yanlış denemede "Çok fazla deneme". Test kayıtları sonra silinir.
-2. Sonra **Plan 3** (web paneli). Plan 3'e bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
+Plan 2 uçtan uca denendi (27.11.2026): usta girişi, araç, iş emri (2026-0001), kalem/KDV, teklif, girişsiz takip linki ve onay,
+tek işlemde teslim + borç + ödeme, kasa, davet kodu deneme sınırı (6. denemede 429) canlıda çalışıyor.
+Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Test Müşteri", iş emri 2026-0001; sayaç sıfırlanmadı.
+
+1. Küçük düzeltmeler: canlı modda "Örnek verileri yükle" düğmesi gizlenmeli (basınca hata veriyor); iş emri ekranındaki
+   "Şimdilik veriler bu cihazda…" takip metni canlıda yanlış.
+2. **Plan 3** (web paneli). Bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
    onay rozeti için sayaç sorgusu/sayfalama, gün sonu yeniden kapatmada iz.
+3. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.

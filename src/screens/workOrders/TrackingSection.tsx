@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { repo, type WorkOrderDetail } from '../../data/repo';
 import { formatDateTime } from '../../lib/format';
 import { trackingUrl } from '../../lib/trackingUrl';
+import { supabase } from '../../giris/istemci';
 import { Button } from '../../ui/Button';
 import { useAction, useConfirm, useToast } from '../../ui/feedback';
 import { Card, Section } from '../../ui/Layout';
@@ -48,8 +49,8 @@ export function TrackingSection({ d }: { d: WorkOrderDetail }) {
       <Card>
         <div className={s.stack}>
           <div className={s.small}>
-            Müşteri bu bağlantıyla aracının durumunu görür, teklifi onaylar ve fişi indirir. Şimdilik veriler bu cihazda olduğu için
-            bağlantı sadece bu cihazda açılır.
+            Müşteri bu bağlantıyla aracının durumunu görür, teklifi onaylar ve fişi indirir.
+            {supabase === null && ' Şimdilik veriler bu cihazda olduğu için bağlantı sadece bu cihazda açılır.'}
           </div>
           {token && (
             <div className={s.small} style={{ wordBreak: 'break-all', userSelect: 'all', color: 'var(--text)' }}>

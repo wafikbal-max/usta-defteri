@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { repo } from '../../data/repo';
+import { supabase } from '../../giris/istemci';
 import { useQuery } from '../../hooks/useQuery';
 import { formatPlate, isValidPlate, normalizePlate } from '../../lib/plate';
 import { Button } from '../../ui/Button';
@@ -17,6 +18,7 @@ export function VehiclesScreen() {
   const run = useAction();
   const [search, setSearch] = useState('');
   const [addPlate, setAddPlate] = useState<string | null>(null);
+  const canli = supabase !== null;
 
   const { data: shop } = useQuery(() => repo.getShop(), []);
   const { data: vehicles, loading } = useQuery(() => repo.listVehicles(search), [search]);
@@ -85,11 +87,15 @@ export function VehiclesScreen() {
       ) : search ? (
         !showAdd && <EmptyState title="Bulunamadı" text="Bu plaka ya da isimle kayıtlı araç yok." />
       ) : (
-        <EmptyState title="Henüz araç yok" text="İlk aracı ekleyin ya da uygulamayı denemek için örnek verileri yükleyin.">
+        <EmptyState
+          title="Henüz araç yok"
+          text={canli ? 'İlk aracı ekleyerek başlayın.' : 'İlk aracı ekleyin ya da uygulamayı denemek için örnek verileri yükleyin.'}
+        >
           <Button variant="primary" onClick={() => setAddPlate('')}>
             Araç ekle
           </Button>
-          <Button onClick={() => run(() => repo.loadSeed(), 'Örnek veriler yüklendi')}>Örnek verileri yükle</Button>
+          {/* Örnek veri yalnız demo (cihaz içi) modda; canlı veride yüklenemez */}
+          {!canli && <Button onClick={() => run(() => repo.loadSeed(), 'Örnek veriler yüklendi')}>Örnek verileri yükle</Button>}
         </EmptyState>
       )}
 
