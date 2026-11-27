@@ -20,10 +20,13 @@ interface Props {
  */
 export function BottomSheet({ open, title, onClose, children, footer, onSubmit }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // onClose her çizimde yeni olabilir: efekt yalnız açılışta çalışsın (yoksa yazarken odak ilk alana zıplar)
+  const kapatRef = useRef(onClose);
+  kapatRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && kapatRef.current();
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -37,7 +40,7 @@ export function BottomSheet({ open, title, onClose, children, footer, onSubmit }
       document.body.style.overflow = prevOverflow;
       clearTimeout(t);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
