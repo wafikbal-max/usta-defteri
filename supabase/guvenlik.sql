@@ -173,6 +173,11 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Gün sonu geçmişi (Plan 3): kasa yetkilisi okur; yazma yalnız gun_sonu_kapat (security definer) ile
+alter table gun_sonu_gecmisi enable row level security;
+drop policy if exists gun_sonu_gecmisi_kasa_okur on gun_sonu_gecmisi;
+create policy gun_sonu_gecmisi_kasa_okur on gun_sonu_gecmisi for select to authenticated using (kasa_gorebilir_mi(dukkan_id));
+
 -- Cari: üyeler görür ve ekler (tahsilat); düzeltme/silme kasa yetkisinde
 alter table cari_hareketler enable row level security;
 drop policy if exists cari_uye_okur on cari_hareketler;

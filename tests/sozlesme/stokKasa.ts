@@ -228,4 +228,18 @@ export function stokKasaSozlesmesi(yeni: () => Promise<Repo>): void {
       expect(p.unknownCostCount).toBe(0);
     });
   });
+
+  describe('gün sonu yeniden kapatma izi (Plan 3)', () => {
+    it('yeniden kapatınca önceki kapanış saklanır', async () => {
+      const gun = dayKey();
+      await repo.closeDay({ date: gun, countedCash: 10000, note: 'ilk' });
+      let v = await repo.getCashDay(gun);
+      expect(v.dayClose?.revisions).toBeUndefined();
+      await repo.closeDay({ date: gun, countedCash: 12000, note: 'ikinci' });
+      v = await repo.getCashDay(gun);
+      expect(v.dayClose?.countedCash).toBe(12000);
+      expect(v.dayClose?.revisions).toHaveLength(1);
+      expect(v.dayClose?.revisions?.[0]).toMatchObject({ countedCash: 10000, note: 'ilk' });
+    });
+  });
 }

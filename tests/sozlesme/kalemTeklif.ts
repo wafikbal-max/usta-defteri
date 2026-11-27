@@ -3,7 +3,8 @@
  * Dexie ve Supabase repo'ları aynı sözleşmeyi koşar: `yeni` her çağrıda boş bir dükkânlık repo verir.
  */
 import { beforeEach, describe, expect, it as vit } from 'vitest';
-import type { Repo } from '../../src/data/types';
+import { RepoError, type Repo } from '../../src/data/types';
+import { dayKey } from '../../src/lib/date';
 
 /**
  * `atla`: bu repo için henüz çalışamayan testlerin adları (bağımlı olduğu metot başka görevde yazılıyor
@@ -67,6 +68,44 @@ export function kalemTeklifSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: 
       await repo.createQuote(wo.id, [a.id]);
       await expect(repo.setWorkOrderStatus(wo.id, 'teslim')).rejects.toThrow('teklif');
       await expect(repo.createQuote(wo.id, [a.id])).rejects.toThrow('zaten');
+    });
+  });
+
+  describe('alış fiyatı sonradan girilen parça (Plan 3)', () => {
+    async function maliyetsiz() {
+      const { wo } = await newVehicleWithOrder();
+      const item = await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Ayna', qty: 2, unitPrice: 50000, source: 'disaridan' });
+      return { wo, item };
+    }
+
+    it('maliyetsiz dışarıdan parça listelenir; girilince kasa çıkışı yazılır ve listeden düşer', async () => {
+      const { wo, item } = await maliyetsiz();
+      const liste = await repo.listItemsMissingCost();
+      expect(liste.map((r) => [r.item.id, r.workOrderId, r.workOrderNo, r.plate])).toEqual([[item.id, wo.id, wo.no, '34ABC123']]);
+      await repo.completeItemCost(item.id, { purchasePrice: 30000, purchasePayment: { mode: 'kasa', method: 'nakit' } });
+      expect(await repo.listItemsMissingCost()).toEqual([]);
+      const gun = await repo.getCashDay(dayKey());
+      expect(gun.entries.filter((e) => e.entry.direction === 'cikis').map((e) => e.entry.amount)).toEqual([60000]);
+      const d = (await repo.getWorkOrderDetail(wo.id))!;
+      expect(d.items.find((i) => i.id === item.id)?.purchasePrice).toBe(30000);
+    });
+
+    it('ikinci kez girilemez', async () => {
+      const { item } = await maliyetsiz();
+      await repo.completeItemCost(item.id, { purchasePrice: 30000, purchasePayment: { mode: 'kasa', method: 'nakit' } });
+      await expect(repo.completeItemCost(item.id, { purchasePrice: 1, purchasePayment: { mode: 'kasa', method: 'nakit' } })).rejects.toThrow(
+        'Bu parçanın alış fiyatı zaten girilmiş.',
+      );
+    });
+
+    it('borçta parçacı zorunlu; stoktan kalemde girilemez', async () => {
+      const { wo, item } = await maliyetsiz();
+      await expect(repo.completeItemCost(item.id, { purchasePrice: 30000, purchasePayment: { mode: 'borc' } })).rejects.toThrow(
+        'Borçlanmak için parçacı seçin.',
+      );
+      const stok = await repo.saveStockItem({ name: 'Filtre', brand: 'X', unit: 'adet', purchasePrice: 100, salePrice: 200, minQty: 0 });
+      const k = await repo.addItem({ workOrderId: wo.id, type: 'parca', description: 'Filtre', qty: 1, unitPrice: 200, source: 'stok', stockItemId: stok.id });
+      await expect(repo.completeItemCost(k.id, { purchasePrice: 1, purchasePayment: { mode: 'kasa', method: 'nakit' } })).rejects.toThrow(RepoError);
     });
   });
 }

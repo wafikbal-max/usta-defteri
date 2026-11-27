@@ -15,6 +15,7 @@ import type { Profit } from '../domain/profit';
 import type { Receipt } from '../domain/receipt';
 import type { PublicWorkOrderView } from '../domain/tracking';
 import type { StockLevel } from '../domain/stock';
+import type { ZamanOlayi } from '../domain/zamanCizelgesi';
 import type {
   ApprovalRecord,
   CashCategory,
@@ -102,6 +103,41 @@ export interface WorkOrderDetail {
   trackingToken: string | null;
 }
 
+/** Sayfalı liste: dönen satır sayısı `limit`'e eşitse "Daha fazla göster" */
+export interface Page {
+  limit: number;
+  offset: number;
+}
+
+export type OpenStatus = Exclude<WorkOrderStatus, 'teslim'>;
+
+export interface WorkOrderQuery extends Page {
+  /** `acik` = teslim dışındakiler */
+  status?: WorkOrderStatus | 'acik';
+  /** İş emri no, plaka ya da müşteri adı */
+  search?: string;
+}
+
+export interface CustomerDetail {
+  customer: Customer;
+  balance: Kurus;
+  avgCollectionDays: number | null;
+  appStatus: AppStatus;
+  /** Sahibi olduğu ya da olmuş araçlar; `current` şu an onda mı */
+  vehicles: { vehicle: Vehicle; current: boolean }[];
+  /** Bu müşteriye açılmış iş emirleri (yeniden eskiye) */
+  workOrders: WorkOrderSummary[];
+  ledger: LedgerEntry[];
+  /** Tek akışta geçmiş (yeniden eskiye) */
+  timeline: ZamanOlayi[];
+}
+
+export interface CustomerQuery extends Page {
+  /** Ad, telefon ya da plaka */
+  search?: string;
+  filter?: 'tumu' | 'borclu';
+}
+
 export interface Debtor {
   customer: Customer;
   balance: Kurus;
@@ -113,16 +149,39 @@ export interface Debtor {
 
 export type NewCustomerInput = { name: string; phone: string; whatsappConsent: boolean };
 
+/** Müşterinin temel alanlar dışındaki detaylı kaydı */
+export type CustomerDetails = Omit<Customer, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'name' | 'phone' | 'whatsappConsent'>;
+
+/** Müşteri girdisi: detaylı alanlarda `null` ya da boş metin değeri siler */
+export type CustomerInput = NewCustomerInput & { [K in keyof CustomerDetails]?: CustomerDetails[K] | null };
+
+/** Uygulama durumu: hesap bağlı → kullanıyor; geçerli davet → davet edildi */
+export type AppStatus = 'yok' | 'davet_edildi' | 'kullaniyor';
+
+export interface CustomerSummary {
+  customer: Customer;
+  balance: Kurus;
+  /** Şu an sahibi olduğu araçların plakaları */
+  plates: string[];
+  /** En yeni iş emrinin açılışı */
+  lastVisit: string | null;
+  appStatus: AppStatus;
+}
+
 /** Ya var olan müşteri seçilir ya da yeni müşteri bilgisi verilir */
 export type CustomerRef = { existingId: ID } | { create: NewCustomerInput };
 
-export interface NewVehicleInput {
+/** Araç düzeltme: değer null ya da boş metin ise alan silinir */
+export type VehiclePatch = {
+  [K in 'brand' | 'model' | 'year' | 'km' | 'vin' | 'fuel' | 'transmission' | 'engineSize' | 'engineNo' | 'color' | 'inspectionUntil' | 'insuranceUntil' | 'cascoUntil' | 'note']?:
+    | Vehicle[K]
+    | null;
+};
+
+export interface NewVehicleInput extends Omit<VehiclePatch, 'brand' | 'model'> {
   plate: string; // kullanıcının yazdığı haliyle; repo normalize eder
   brand: string;
   model: string;
-  year?: number;
-  km?: number;
-  vin?: string;
   owner: CustomerRef;
 }
 
@@ -149,6 +208,20 @@ export interface NewItemInput {
 
 /** Kalem düzenleme: ödeme şekli sonradan değişmez (kasa/borç kaydı bir kez yazılır) */
 export type ItemPatch = Partial<Omit<NewItemInput, 'workOrderId' | 'purchasePayment'>>;
+
+/** Alış fiyatı sonradan girilen dışarıdan parçanın maliyeti ve parası */
+export interface ItemCostInput {
+  purchasePrice: Kurus;
+  supplierId?: ID;
+  purchasePayment: PurchasePayment;
+}
+
+export interface MissingCostItem {
+  item: WorkOrderItem;
+  workOrderId: ID;
+  workOrderNo: string;
+  plate: string;
+}
 
 export interface PaymentInput {
   customerId: ID;
@@ -200,8 +273,8 @@ export interface StockPurchaseInput {
 
 export interface SupplierSummary {
   supplier: Supplier;
-  /** Parçacıya borcumuz (pozitif: biz borçluyuz) */
-  balance: Kurus;
+  /** Parçacıya borcumuz (pozitif: biz borçluyuz). Kasa yetkisi yoksa null (gösterilmez). */
+  balance: Kurus | null;
 }
 
 export interface SupplierEntryView {
@@ -211,6 +284,8 @@ export interface SupplierEntryView {
 }
 
 export interface SupplierDetail extends SupplierSummary {
+  /** Detay yalnız kasa yetkisiyle açılır: bakiye her zaman var */
+  balance: Kurus;
   entries: SupplierEntryView[]; // yeniden eskiye
 }
 
@@ -282,19 +357,33 @@ export interface Repo {
   updateShop(patch: ShopPatch): Promise<void>;
 
   // Araç ve müşteri
-  listVehicles(search?: string): Promise<VehicleSummary[]>;
+  /** Sayfa verilmezse hepsi (açık işi olan üstte); verilirse plaka sırasıyla sayfalı */
+  listVehicles(search?: string, page?: Page): Promise<VehicleSummary[]>;
   findVehicleByPlate(plate: string): Promise<Vehicle | null>;
   getVehicleDetail(vehicleId: ID): Promise<VehicleDetail | null>;
   createVehicle(input: NewVehicleInput): Promise<Vehicle>;
-  updateVehicle(vehicleId: ID, patch: Partial<Pick<Vehicle, 'brand' | 'model' | 'year' | 'km' | 'vin'>>): Promise<void>;
+  updateVehicle(vehicleId: ID, patch: VehiclePatch): Promise<void>;
   /** Araç satıldı: eski sahibin dönemi kapanır, borcu eski sahipte kalır */
   changeOwner(vehicleId: ID, owner: CustomerRef): Promise<void>;
   listCustomers(): Promise<Customer[]>;
-  updateCustomer(customerId: ID, patch: Partial<NewCustomerInput>): Promise<void>;
+  /** Detaylı alanlarda null ya da boş metin değeri siler */
+  updateCustomer(customerId: ID, patch: Partial<CustomerInput>): Promise<void>;
+  /** Araçsız yeni müşteri (telefon dükkânda tekil) */
+  createCustomer(input: CustomerInput): Promise<Customer>;
+  /** Mükerrer uyarısı için: bu telefonlu aktif müşteri */
+  findCustomerByPhone(phone: string): Promise<Customer | null>;
+  /** Müşteri sayfası: iletişim, araçlar, işler, cari ve zaman çizelgesi */
+  getCustomerDetail(customerId: ID): Promise<CustomerDetail | null>;
+  /** Sayfalı müşteri listesi (ad sırası) */
+  listCustomerSummaries(q: CustomerQuery): Promise<CustomerSummary[]>;
 
   // İş emri
   openWorkOrder(input: { vehicleId: ID; complaint: string; km?: number }): Promise<WorkOrder>;
   listOpenWorkOrders(): Promise<WorkOrderSummary[]>;
+  /** Açık iş emirleri durum başına (dört anahtar her zaman var) */
+  countOpenWorkOrders(): Promise<Record<OpenStatus, number>>;
+  /** Sayfalı, süzülebilir iş emri listesi (yeniden eskiye) */
+  listWorkOrders(q: WorkOrderQuery): Promise<WorkOrderSummary[]>;
   getWorkOrderDetail(workOrderId: ID): Promise<WorkOrderDetail | null>;
   /** "teslim" durumuna geçişte borç kaydı otomatik oluşur (ödemesiz `deliverWorkOrder`) */
   setWorkOrderStatus(workOrderId: ID, status: WorkOrderStatus): Promise<void>;
@@ -312,6 +401,13 @@ export interface Repo {
   updateItem(itemId: ID, patch: ItemPatch): Promise<void>;
   /** Stoktan ise stoğa iade yazılır; dışarıdan alımın kasa/parçacı kaydı kalır */
   deleteItem(itemId: ID): Promise<void>;
+  /**
+   * Alış fiyatı girilmemiş dışarıdan parçaya maliyet + kasa çıkışı ya da parçacı borcu (kasa yetkisi gerekir).
+   * Teslim edilmiş iş emrinde de çalışır; maliyet bir kez girilir.
+   */
+  completeItemCost(itemId: ID, input: ItemCostInput): Promise<void>;
+  /** Alış fiyatı girilmemiş dışarıdan parçalar (kasa yetkisi yoksa boş) */
+  listItemsMissingCost(): Promise<MissingCostItem[]>;
 
   // Teklif
   /** Seçilen kalemlerle teklif oluşturur, kalemler onay bekler, iş emri "onay bekliyor" olur */

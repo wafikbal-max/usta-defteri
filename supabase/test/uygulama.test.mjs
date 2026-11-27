@@ -605,7 +605,7 @@ o.sonuc('kasa yetkisiz çalışan stok listesini görür, alış fiyatı 0', lsY
 const lsK = (sj(await cagir(U.kasaciA, 'stok_listele', `$1::uuid, ''`, D.A)) ?? []).find((x) => x.item.id === stokA);
 o.sonuc('kasa yetkili çalışan alış fiyatını görür', lsK?.item.purchasePrice === 18000, JSON.stringify(lsK));
 const spY = (sj(await cagir(U.calisanA, 'parcacilari_listele', '$1::uuid', D.A)) ?? []).find((x) => x.supplier.id === parA);
-o.sonuc('kasa yetkisiz çalışan parçacı kartlarını görür, bakiye 0', spY?.balance === 0 && spY.supplier.name === 'Başkent Oto', JSON.stringify(spY));
+o.sonuc('kasa yetkisiz çalışan parçacı kartlarını görür, bakiye null (gizli)', spY?.balance === null && spY.supplier.name === 'Başkent Oto', JSON.stringify(spY));
 
 // Stok alışı: borç ve kasa dalları, kart fiyatı, parçacı bakiyesi
 const al1 = await cagir(U.kasaciA, 'stok_alisi', '$1::jsonb', alisBilgi(stokA, 5, 18000, { mode: 'borc' }, { supplierId: parA }));

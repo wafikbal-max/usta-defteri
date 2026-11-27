@@ -6,7 +6,7 @@
 import type { PaymentMethod } from '../../domain/types';
 import { UNIT_LABELS } from '../../domain/types';
 import { normalizePhone } from '../../lib/phone';
-import { RepoError, type ItemPatch, type NewItemInput, type StockItemInput, type SupplierInput } from '../types';
+import { RepoError, type VehiclePatch, type CustomerInput, type ItemPatch, type NewItemInput, type StockItemInput, type SupplierInput } from '../types';
 
 /** Tutar doğrulaması: kuruş, tam sayı, sıfırdan büyük (`sifirOlur` ile sıfır da olur) */
 export function tutariDogrula(tutar: number, ne = 'Tutar', sifirOlur = false): void {
@@ -77,4 +77,85 @@ export function parcaciyiDogrula(input: SupplierInput): SupplierInput {
     phone = p;
   }
   return { name, phone, note: input.note.trim() };
+}
+
+const TELEFON_HATASI = 'Telefon numarası eksik ya da hatalı. Örnek: 0532 000 00 01';
+const METIN_ALANLARI = ['address', 'city', 'district', 'companyTitle', 'taxOffice', 'sourceNote', 'note'] as const;
+
+/** "YYYY-MM-DD" gerçek bir takvim günü mü (2026-02-30 değil) */
+export function takvimGunuMu(metin: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(metin)) return false;
+  const [y, m, d] = metin.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
+/**
+ * Müşteri girdisi (tam ya da kısmi). Verilen alanlar denetlenir ve temizlenir:
+ * metinler kırpılır, boş metin `null` olur (alan silinir); telefonlar 90XXXXXXXXXX'e çevrilir;
+ * doğum günü gerçek gün, vergi no 10–11 rakam olmalı; bireysel müşteride firma alanları silinir.
+ */
+export function musteriGirdisiniDogrula(g: Partial<CustomerInput>): Partial<CustomerInput> {
+  const r: Partial<CustomerInput> = { ...g };
+  if (g.name !== undefined) {
+    r.name = g.name.trim();
+    if (!r.name) throw new RepoError('Müşteri adını yazın.');
+  }
+  if (g.phone !== undefined) {
+    const p = normalizePhone(g.phone);
+    if (!p) throw new RepoError(TELEFON_HATASI);
+    r.phone = p;
+  }
+  for (const k of METIN_ALANLARI) if (k in g) r[k] = g[k]?.trim() || null;
+  if ('phone2' in g) {
+    const ham = g.phone2?.trim();
+    if (ham) {
+      const p = normalizePhone(ham);
+      if (!p) throw new RepoError('İkinci telefon hatalı.');
+      r.phone2 = p;
+    } else r.phone2 = null;
+  }
+  if ('birthday' in g) {
+    const ham = g.birthday?.trim();
+    if (ham && !takvimGunuMu(ham)) throw new RepoError('Doğum günü hatalı.');
+    r.birthday = ham || null;
+  }
+  if ('taxNo' in g) {
+    const ham = g.taxNo?.replace(/\s/g, '');
+    if (ham && !/^\d{10,11}$/.test(ham)) throw new RepoError('Vergi numarası 10 ya da 11 rakam olmalı.');
+    r.taxNo = ham || null;
+  }
+  if (g.kind !== undefined && g.kind !== null && g.kind !== 'bireysel' && g.kind !== 'firma') throw new RepoError('Müşteri türü hatalı.');
+  if (g.kind === 'bireysel') {
+    r.companyTitle = null;
+    r.taxOffice = null;
+    r.taxNo = null;
+  }
+  return r;
+}
+
+const ARAC_METINLERI = ['engineSize', 'engineNo', 'color', 'note'] as const;
+const ARAC_TARIHLERI = ['inspectionUntil', 'insuranceUntil', 'cascoUntil'] as const;
+
+/**
+ * Araç girdisi (kısmi): metinler kırpılır, boş metin `null` olur; tarih gerçek gün, yıl 1950 ile gelecek yıl arası,
+ * km eksi olamaz; yakıt/vites bilinen değer. Temizlenmiş girdi döner.
+ */
+export function aracGirdisiniDogrula<T extends VehiclePatch>(g: T): T {
+  const r: VehiclePatch = { ...g };
+  for (const k of ARAC_METINLERI) if (k in g) r[k] = g[k]?.trim() || null;
+  for (const k of ARAC_TARIHLERI)
+    if (k in g) {
+      const ham = g[k]?.trim();
+      if (ham && !takvimGunuMu(ham)) throw new RepoError('Tarih hatalı.');
+      r[k] = ham || null;
+    }
+  if (g.year !== undefined && g.year !== null) {
+    const ust = new Date().getFullYear() + 1;
+    if (!Number.isInteger(g.year) || g.year < 1950 || g.year > ust) throw new RepoError('Model yılı hatalı.');
+  }
+  if (g.km !== undefined && g.km !== null && (!Number.isInteger(g.km) || g.km < 0)) throw new RepoError('Kilometre hatalı.');
+  if (g.fuel && !['benzin', 'dizel', 'lpg', 'hibrit', 'elektrik'].includes(g.fuel)) throw new RepoError('Yakıt türü hatalı.');
+  if (g.transmission && !['manuel', 'otomatik'].includes(g.transmission)) throw new RepoError('Vites türü hatalı.');
+  return r as T;
 }

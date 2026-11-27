@@ -140,10 +140,28 @@ function seciliDukkanYaz(id: string | null) {
   }
 }
 
-export type OturumBaglami = OturumDurumu & { cikis(): Promise<void>; dukkanSec(id: string): void; yeniden(): Promise<void> };
+export type OturumBaglami = OturumDurumu & {
+  /** Hesabın aktif üyelikleri (dükkân değiştirme düğmesi için) */
+  uyelikler: Uyelik[];
+  cikis(): Promise<void>;
+  dukkanSec(id: string): void;
+  /** Seçili dükkânı unutur; birden çok üyelik varsa dükkân seçimine döner */
+  dukkanDegistir(): void;
+  yeniden(): Promise<void>;
+};
 
-const demoBaglam: OturumBaglami = { tur: 'demo', cikis: async () => {}, dukkanSec: () => {}, yeniden: async () => {} };
+const demoBaglam: OturumBaglami = {
+  tur: 'demo',
+  uyelikler: [],
+  cikis: async () => {},
+  dukkanSec: () => {},
+  dukkanDegistir: () => {},
+  yeniden: async () => {},
+};
 const Baglam = createContext<OturumBaglami>(demoBaglam);
+
+/** Testlerde ve önizlemede belirli bir oturum bağlamı vermek için */
+export const OturumTestSaglayici = Baglam.Provider;
 
 export function useOturum(): OturumBaglami {
   return useContext(Baglam);
@@ -229,5 +247,15 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     [uygula],
   );
 
-  return createElement(Baglam.Provider, { value: { ...durum, cikis, dukkanSec, yeniden } }, children);
+  const dukkanDegistir = useCallback(() => {
+    if (veri.current.uyelikler.length < 2) return;
+    seciliDukkanYaz(null);
+    uygula(oturumDurumunuBelirle(veri.current.uyelikler, veri.current.kayitlar, null));
+  }, [uygula]);
+
+  return createElement(
+    Baglam.Provider,
+    { value: { ...durum, uyelikler: veri.current.uyelikler, cikis, dukkanSec, dukkanDegistir, yeniden } },
+    children,
+  );
 }

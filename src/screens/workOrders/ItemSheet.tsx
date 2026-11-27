@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { repo, type StockSummary } from '../../data/repo';
 import { lineNet, lineVat } from '../../domain/money';
 import type { ItemSource, ItemType, WorkOrderItem } from '../../domain/types';
+import { useYetki } from '../../giris/yetki';
 import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
 import { formatMoney, kurusToInput, parseMoney } from '../../lib/format';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -45,6 +46,8 @@ export function ItemSheet({
   const run = useAction();
   const confirm = useConfirm();
   const guard = useClosedDayGuard();
+  // Kasa yetkisi yoksa alış fiyatı/parçacı/ödeme sorulmaz: kalem maliyetsiz eklenir, sahip sonra girer
+  const maliyetGorunur = useYetki().kasaGorur;
   const [type, setType] = useState<ItemType>('parca');
   const [source, setSource] = useState<ItemSource>('stok');
   const [stockItemId, setStockItemId] = useState<string | null>(null);
@@ -86,7 +89,8 @@ export function ItemSheet({
 
   const isPart = type === 'parca';
   const fromStock = isPart && source === 'stok';
-  const external = isPart && source === 'disaridan';
+  const disaridan = isPart && source === 'disaridan';
+  const external = disaridan && maliyetGorunur;
   const isNew = !item;
 
   const qtyNum = Number(qty.replace(',', '.'));
@@ -237,6 +241,7 @@ export function ItemSheet({
         </Field>
       </Row>
 
+      {disaridan && !maliyetGorunur && <div className={s.small}>Alış fiyatını dükkân sahibi girecek.</div>}
       {external && (
         <>
           <Field label="Kaça aldınız? (birim, KDV hariç)" error={errors.purchase} hint={!isNew ? 'Değişirse parçacı borcu da güncellenir.' : undefined}>

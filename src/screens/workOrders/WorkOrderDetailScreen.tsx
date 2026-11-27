@@ -21,6 +21,8 @@ import s from '../screens.module.css';
 import { METHOD_LABELS, METHOD_OPTIONS } from '../shared/options';
 import { PaymentSheet } from '../shared/PaymentSheet';
 import { ProfitRow } from './ProfitRow';
+import { MaliyetGirSheet } from './MaliyetGirSheet';
+import { useYetki } from '../../giris/yetki';
 import { QuoteHistory, TrackingSection } from './TrackingSection';
 import { LINK_PLACEHOLDER } from '../../lib/trackingUrl';
 import { ItemSheet } from './ItemSheet';
@@ -50,6 +52,8 @@ export function WorkOrderDetailScreen() {
   const confirm = useConfirm();
   const sendWhatsApp = useWhatsApp();
 
+  const [maliyetKalemi, setMaliyetKalemi] = useState<WorkOrderItem | null>(null);
+  const { kasaGorur } = useYetki();
   const [itemSheet, setItemSheet] = useState<{ item: WorkOrderItem | null } | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -158,7 +162,16 @@ export function WorkOrderDetailScreen() {
         </div>
         {wo.complaint && (
           <>
-            <div className={s.divider} />
+            {kasaGorur &&
+            items
+              .filter((i) => i.source === 'disaridan' && i.purchasePrice === undefined)
+              .map((i) => (
+                <Button key={`maliyet-${i.id}`} variant="ghost" small onClick={() => setMaliyetKalemi(i)}>
+                  Alış fiyatını gir: {i.description}
+                </Button>
+              ))}
+
+          <div className={s.divider} />
             <div className={s.small}>Şikayet</div>
             <div>{wo.complaint}</div>
           </>
@@ -249,6 +262,9 @@ export function WorkOrderDetailScreen() {
                       <span className={s.tag}>
                         Dışarıdan{i.supplierId && d.supplierNames[i.supplierId] ? ` · ${d.supplierNames[i.supplierId]}` : ''}
                       </span>
+                    )}{' '}
+                    {kasaGorur && i.source === 'disaridan' && i.purchasePrice === undefined && (
+                      <span className={`${s.tag} ${s.tagAmber}`}>Alış fiyatı girilmedi</span>
                     )}{' '}
                     {pending && <span className={`${s.tag} ${s.tagAmber}`}>Onay bekliyor</span>}
                     {rejected && <span className={`${s.tag} ${s.tagRed}`}>Reddedildi</span>}
@@ -348,6 +364,7 @@ export function WorkOrderDetailScreen() {
 
       <TrackingSection d={d} />
 
+      <MaliyetGirSheet item={maliyetKalemi} onClose={() => setMaliyetKalemi(null)} />
       <ItemSheet
         open={itemSheet !== null}
         item={itemSheet?.item}

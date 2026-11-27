@@ -99,7 +99,7 @@ export function stokKasaBolumu(
 
     async listSuppliers() {
       const liste = await rpc.cagir<SupplierSummary[]>('parcacilari_listele', { p_dukkan: dukkanId });
-      return liste.sort((a, b) => b.balance - a.balance || a.supplier.name.localeCompare(b.supplier.name, 'tr'));
+      return liste.sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0) || a.supplier.name.localeCompare(b.supplier.name, 'tr'));
     },
 
     async getSupplierDetail(supplierId) {

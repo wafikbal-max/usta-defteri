@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { repo, type Debtor } from '../../data/repo';
 import { useQuery } from '../../hooks/useQuery';
 import { buildTemplateVars, useWhatsApp } from '../../hooks/useWhatsApp';
@@ -55,7 +55,7 @@ export function CreditScreen() {
               <Card key={d.customer.id}>
                 <div className={s.rowTop}>
                   <div className={s.grow}>
-                    <div className={s.name}>{d.customer.name}</div>
+                    <div className={s.name}><Link to={`/musteri/${d.customer.id}`}>{d.customer.name}</Link></div>
                     <div className={s.small} style={{ color: slow ? 'var(--red)' : undefined, fontWeight: slow ? 600 : 400 }}>
                       {collectionText(days)}
                     </div>

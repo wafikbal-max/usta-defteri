@@ -36,3 +36,10 @@ describe('parseMoney', () => {
     }
   });
 });
+
+import { gunAyYil } from '../src/lib/date';
+describe('gunAyYil', () => {
+  it('YYYY-MM-DD → GG.AA.YYYY', () => {
+    expect(gunAyYil('2027-03-01')).toBe('01.03.2027');
+  });
+});

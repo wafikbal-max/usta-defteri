@@ -92,4 +92,59 @@ export function aracMusteriSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: 
       expect(wo2.customerId).toBe(newOwner);
     });
   });
+
+  describe('detaylı araç kaydı (Plan 3)', () => {
+    it('yeni alanlar yazılır ve detayda döner; null siler', async () => {
+      const v = await repo.createVehicle({
+        plate: '34 abc 123',
+        brand: 'Fiat',
+        model: 'Egea',
+        fuel: 'dizel',
+        color: 'Beyaz',
+        owner: { create: { name: 'Ali Veli', phone: '0532 000 00 01', whatsappConsent: true } },
+      });
+      await repo.updateVehicle(v.id, {
+        transmission: 'otomatik',
+        engineSize: '1.6',
+        engineNo: 'M123',
+        inspectionUntil: '2027-03-01',
+        insuranceUntil: '2027-01-15',
+        cascoUntil: '2027-02-20',
+        note: 'Sol ayna kırık',
+      });
+      let d = (await repo.getVehicleDetail(v.id))!;
+      expect(d.vehicle).toMatchObject({
+        fuel: 'dizel',
+        color: 'Beyaz',
+        transmission: 'otomatik',
+        engineSize: '1.6',
+        engineNo: 'M123',
+        inspectionUntil: '2027-03-01',
+        insuranceUntil: '2027-01-15',
+        cascoUntil: '2027-02-20',
+        note: 'Sol ayna kırık',
+      });
+      await repo.updateVehicle(v.id, { note: null, color: '' });
+      d = (await repo.getVehicleDetail(v.id))!;
+      expect(d.vehicle.note).toBeUndefined();
+      expect(d.vehicle.color).toBeUndefined();
+      expect(d.vehicle.fuel).toBe('dizel');
+    });
+
+    it('geçersiz tarih, yıl ve km reddedilir', async () => {
+      const v = await newVehicle();
+      await expect(repo.updateVehicle(v.id, { inspectionUntil: '2026-13-01' })).rejects.toThrow('Tarih hatalı.');
+      await expect(repo.updateVehicle(v.id, { year: 1800 })).rejects.toThrow('Model yılı hatalı.');
+      await expect(repo.updateVehicle(v.id, { km: -5 })).rejects.toThrow('Kilometre hatalı.');
+    });
+
+    it('araç listesi sayfalanır, sayfalar kesişmez', async () => {
+      for (const [p, t] of [['34 aa 101', '61'], ['34 aa 102', '62'], ['34 aa 103', '63']])
+        await repo.createVehicle({ plate: p, brand: 'Fiat', model: 'X', owner: { create: { name: 'K ' + t, phone: '0532 000 00 ' + t, whatsappConsent: true } } });
+      const s1 = (await repo.listVehicles(undefined, { limit: 2, offset: 0 })).map((r) => r.vehicle.id);
+      const s2 = (await repo.listVehicles(undefined, { limit: 2, offset: 2 })).map((r) => r.vehicle.id);
+      expect(s1).toHaveLength(2);
+      expect(new Set([...s1, ...s2]).size).toBe(3);
+    });
+  });
 }

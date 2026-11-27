@@ -1,0 +1,316 @@
+/* Geniş ekran panel kabuğu: solda sabit menü, sağda içerik (en çok 1200 px) */
+.kabuk {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.yan {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.marka {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
+.markaAd {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--text);
+}
+.markaAlt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.oge,
+.ogeAktif {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.oge:hover {
+  background: var(--surface-2);
+}
+.ogeAktif {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.rozet {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--amber);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.hesap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.hesapDugme {
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.hesapDugme:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icerik {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 24px 32px;
+}
+
+/* ---------- Liste sayfaları ---------- */
+.araclar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.ara {
+  flex: 1 1 260px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.suzgec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cip,
+.cipAktif {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cipAktif {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--surface);
+}
+
+.tablo {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.tablo th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.tablo td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.tablo tbody tr {
+  cursor: pointer;
+}
+.tablo tbody tr:hover {
+  background: var(--surface-2);
+}
+.tablo tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sag {
+  text-align: right;
+}
+.soluk {
+  color: var(--muted);
+  font-size: 14px;
+}
+.dahaFazla {
+  align-self: center;
+}
+
+.borc {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* ---------- Formlar ---------- */
+.formBaslik {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ikili {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.uyari {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: 600;
+}
+.uyari a {
+  color: inherit;
+}
+.yaklasti {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* ---------- Müşteri detayı ---------- */
+.detay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 1024px) {
+  .detay {
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.kart,
+.sekmeAlani {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bakiye {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bakiyeTutar {
+  font-size: 28px;
+  font-weight: 800;
+}
+.dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bilgi {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+.bilgi:last-of-type {
+  border-bottom: 0;
+}
+.not {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.zaman {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.zamanOge {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.zamanOge:last-child {
+  border-bottom: 0;
+}
+.zamanTarih {
+  color: var(--muted);
+  font-size: 14px;
+}
+.zamanGovde {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.zamanBaslik {
+  font-weight: 600;
+}
+.bagla {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}

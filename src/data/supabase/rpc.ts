@@ -44,6 +44,7 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   parcaci_bulunamadi: 'Parçacı bulunamadı.',
   stok_karti_bulunamadi: 'Stok kalemi bulunamadı.',
   kalem_bulunamadi: 'Kalem bulunamadı.',
+  maliyet_var: 'Bu parçanın alış fiyatı zaten girilmiş.',
   kalem_teklifte: 'Bu kalem onay bekleyen teklifte. Önce teklifi sonuçlandırın.',
   teklif_bos: 'Teklif için en az bir kalem seçin.',
   teklif_var: 'Bu iş emrinde zaten onay bekleyen bir teklif var.',

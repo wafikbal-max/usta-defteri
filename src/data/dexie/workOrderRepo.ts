@@ -21,7 +21,7 @@ import type {
 } from '../../domain/types';
 import { canChangeStatus, STATUS_LABELS } from '../../domain/workOrder';
 import { nowISO } from '../../lib/id';
-import { RepoError, type NewItemInput, type Repo, type WorkOrderSummary } from '../types';
+import { RepoError, type NewItemInput, type OpenStatus, type Repo, type WorkOrderSummary } from '../types';
 import { kalemGirdisiniDogrula, tutariDogrula } from '../ortak/dogrulama';
 import type { Ctx } from './context';
 import { writePayment } from './ledgerRepo';
@@ -62,6 +62,8 @@ export function workOrderRepo(
   Repo,
   | 'openWorkOrder'
   | 'listOpenWorkOrders'
+  | 'countOpenWorkOrders'
+  | 'listWorkOrders'
   | 'getWorkOrderDetail'
   | 'setWorkOrderStatus'
   | 'deliverWorkOrder'
@@ -72,6 +74,8 @@ export function workOrderRepo(
   | 'createQuote'
   | 'decideQuote'
   | 'getReceipt'
+  | 'completeItemCost'
+  | 'listItemsMissingCost'
 > & { summarize: (orders: WorkOrder[]) => Promise<WorkOrderSummary[]> } {
   const { db, write, rw, ensureShop, base, mustGet, assertEditable, logStatus } = ctx;
 
@@ -195,6 +199,35 @@ export function workOrderRepo(
       const orders = await db.workOrders.where('status').notEqual('teslim').toArray();
       orders.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       return summarize(orders);
+    },
+
+    async countOpenWorkOrders() {
+      const sayilar: Record<OpenStatus, number> = { kabul: 0, serviste: 0, onay_bekliyor: 0, hazir: 0 };
+      await db.workOrders.where('status').notEqual('teslim').each((o) => {
+        sayilar[o.status as OpenStatus]++;
+      });
+      return sayilar;
+    },
+
+    async listWorkOrders(q) {
+      if (!(q.limit >= 1 && q.limit <= 200) || !(q.offset >= 0)) throw new RepoError('Sayfa bilgisi hatalı.');
+      let orders = await db.workOrders.toArray();
+      if (q.status === 'acik') orders = orders.filter((o) => o.status !== 'teslim');
+      else if (q.status) orders = orders.filter((o) => o.status === q.status);
+      orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+      let ozet = await summarize(orders);
+      const ara = q.search?.trim();
+      if (ara) {
+        const plaka = ara.replace(/\s/g, '').toLocaleUpperCase('tr-TR');
+        const ad = ara.toLocaleLowerCase('tr-TR');
+        ozet = ozet.filter(
+          (r) =>
+            r.workOrder.no.toLowerCase().includes(ara.toLowerCase()) ||
+            (plaka !== '' && r.vehicle.plate.includes(plaka)) ||
+            r.customer.name.toLocaleLowerCase('tr-TR').includes(ad),
+        );
+      }
+      return ozet.slice(q.offset, q.offset + q.limit);
     },
 
     async getWorkOrderDetail(workOrderId) {
@@ -325,6 +358,49 @@ export function workOrderRepo(
           return item;
         }),
       ),
+
+    completeItemCost: (itemId, input) =>
+      write(async () =>
+        rw(async () => {
+          const item = await mustGet(db.workOrderItems.get(itemId), 'Kalem');
+          if (item.type !== 'parca' || item.source !== 'disaridan') throw new RepoError('Yalnız dışarıdan alınan parçanın alış fiyatı girilir.');
+          if (item.purchasePrice !== undefined) throw new RepoError('Bu parçanın alış fiyatı zaten girilmiş.');
+          tutariDogrula(input.purchasePrice, 'Alış fiyatı', true);
+          const supplierId = input.supplierId || item.supplierId;
+          if (input.purchasePayment.mode === 'borc' && !supplierId) throw new RepoError('Borçlanmak için parçacı seçin.');
+          if (supplierId) await mustGet(db.suppliers.get(supplierId), 'Parçacı');
+          const wo = await mustGet(db.workOrders.get(item.workOrderId), 'İş emri');
+          const at = nowISO();
+          await db.workOrderItems.update(itemId, { purchasePrice: input.purchasePrice, supplierId, updatedAt: at });
+          await recordPurchase(ctx, {
+            shopId: wo.shopId,
+            amount: Math.round(item.qty * input.purchasePrice),
+            payment: input.purchasePayment,
+            supplierId,
+            date: at,
+            description: `${item.description} (${wo.no})`,
+            workOrderId: wo.id,
+            workOrderItemId: item.id,
+          });
+        }),
+      ),
+
+    async listItemsMissingCost() {
+      const items = (await db.workOrderItems.toArray())
+        .filter((i) => i.type === 'parca' && i.source === 'disaridan' && i.purchasePrice === undefined)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+        .slice(0, 100);
+      const orders = await db.workOrders.bulkGet([...new Set(items.map((i) => i.workOrderId))]);
+      const oMap = new Map(orders.filter(Boolean).map((o) => [o!.id, o!]));
+      const vehicles = await db.vehicles.bulkGet([...new Set([...oMap.values()].map((o) => o.vehicleId))]);
+      const vMap = new Map(vehicles.filter(Boolean).map((v) => [v!.id, v!]));
+      return items
+        .filter((i) => oMap.has(i.workOrderId))
+        .map((item) => {
+          const wo = oMap.get(item.workOrderId)!;
+          return { item, workOrderId: wo.id, workOrderNo: wo.no, plate: vMap.get(wo.vehicleId)?.plate ?? '' };
+        });
+    },
 
     updateItem: (itemId, patch) =>
       write(async () =>

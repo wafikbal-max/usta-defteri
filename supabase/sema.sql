@@ -327,6 +327,22 @@ create table if not exists gun_sonlari (
   kapanis timestamptz not null default now(),
   unique (dukkan_id, gun)
 );
+alter table gun_sonlari add column if not exists kapatan uuid references auth.users on delete set null;
+
+-- Gün yeniden kapatılınca önceki kapanış buraya kopyalanır (iz). Yalnız gun_sonu_kapat yazar.
+create table if not exists gun_sonu_gecmisi (
+  id uuid primary key default gen_random_uuid(),
+  dukkan_id uuid not null references dukkanlar on delete cascade,
+  gun date not null,
+  beklenen_nakit bigint not null,
+  sayilan_nakit bigint not null,
+  fark bigint not null,
+  not_metni text not null default '',
+  kapanis timestamptz not null,
+  kapatan uuid references auth.users on delete set null,
+  kayit timestamptz not null default now()
+);
+create index if not exists gun_sonu_gecmisi_gun on gun_sonu_gecmisi (dukkan_id, gun);
 
 create table if not exists mesaj_sablonlari (
   id uuid primary key default gen_random_uuid(),

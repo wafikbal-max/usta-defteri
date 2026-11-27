@@ -22,3 +22,9 @@ export function formatDayKey(key: string): string {
   const [y, m, d] = key.split('-').map(Number);
   return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(new Date(y, m - 1, d));
 }
+
+/** "2027-03-01" → "01.03.2027" (bitiş tarihleri için kısa gösterim) */
+export function gunAyYil(key: string): string {
+  const [y, m, d] = key.split('-');
+  return `${d}.${m}.${y}`;
+}

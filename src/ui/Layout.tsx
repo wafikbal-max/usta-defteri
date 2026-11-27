@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { Kurus } from '../domain/types';
+import { useYetki } from '../giris/yetki';
 import { formatMoney } from '../lib/format';
 import s from './Layout.module.css';
 
@@ -102,11 +103,14 @@ const TABS = [
 
 export function TabBar({ badges }: { badges?: Partial<Record<string, number>> }) {
   const { pathname } = useLocation();
+  const { kasaGorur } = useYetki();
+  // Kasa yetkisi yoksa Dükkan sekmesi stoğa açılır
+  const tabs = TABS.map((t) => (t.to === '/dukkan/kasa' && !kasaGorur ? { ...t, to: '/dukkan/stok' } : t));
   const isActive = (match: string[]) =>
     match.some((m) => (m === '/' ? pathname === '/' : pathname === m || pathname.startsWith(m + '/')));
   return (
     <nav className={s.tabbar} aria-label="Ana menü">
-      {TABS.map((t) => {
+      {tabs.map((t) => {
         const active = isActive(t.match);
         const badge = badges?.[t.to];
         return (

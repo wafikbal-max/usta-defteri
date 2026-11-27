@@ -91,3 +91,11 @@ describe('oturumuYukle ve oturumDenetleyicisi', () => {
     expect((await yeni)?.durum.tur).toBe('usta');
   });
 });
+
+describe('dükkân değiştirme', () => {
+  it('iki üyelikte seçim silinince dukkan_sec', () => {
+    const d = oturumDurumunuBelirle([uA, uB], [], 'dB');
+    expect(d.tur).toBe('usta');
+    expect(oturumDurumunuBelirle([uA, uB], [], null)).toEqual({ tur: 'dukkan_sec', uyelikler: [uA, uB] });
+  });
+});

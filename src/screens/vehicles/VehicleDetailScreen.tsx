@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repo } from '../../data/repo';
-import type { Vehicle } from '../../domain/types';
+import { bitisDurumu, kmGecmisi } from '../../domain/arac';
+import { FUEL_LABELS, TRANSMISSION_LABELS, type Vehicle } from '../../domain/types';
+import { dayKey, gunAyYil } from '../../lib/date';
+import { AracFormu } from '../../panel/AracFormu';
 import { useQuery } from '../../hooks/useQuery';
 import { formatDate, formatShortDate } from '../../lib/format';
 import { formatPhone } from '../../lib/phone';
@@ -22,6 +25,7 @@ export function VehicleDetailScreen() {
   const { data, loading } = useQuery(() => repo.getVehicleDetail(id), [id]);
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
+  const [bilgiAcik, setBilgiAcik] = useState(false);
 
   if (loading && !data) return <Screen title="Araç" back><Loading /></Screen>;
   if (!data) return <Screen title="Araç" back><EmptyState title="Araç bulunamadı" /></Screen>;
@@ -54,7 +58,7 @@ export function VehicleDetailScreen() {
         <Card>
           <div className={s.rowTop}>
             <div className={s.grow}>
-              <div className={s.name}>{owner?.name}</div>
+              <div className={s.name}>{owner ? <Link to={`/musteri/${owner.id}`}>{owner.name}</Link> : null}</div>
               {owner && (
                 <a className={s.muted} href={`tel:+${owner.phone}`}>
                   {formatPhone(owner.phone)}
@@ -82,6 +86,10 @@ export function VehicleDetailScreen() {
               .join(', ')}
           </div>
         )}
+      </Section>
+
+      <Section title="Araç bilgileri" action={<Button variant="ghost" small onClick={() => setBilgiAcik(true)}>Düzenle</Button>}>
+        <AracBilgileri vehicle={vehicle} km={kmGecmisi(workOrders)} />
       </Section>
 
       <Section title="İş emirleri" action={openOrder && <Button variant="ghost" small onClick={() => setNewOrderOpen(true)}>+ Yeni</Button>}>
@@ -118,7 +126,48 @@ export function VehicleDetailScreen() {
         onCreated={(woId) => navigate(`/is-emri/${woId}`)}
       />
       <ChangeOwnerSheet open={ownerOpen} vehicle={vehicle} onClose={() => setOwnerOpen(false)} />
+      <AracFormu open={bilgiAcik} arac={vehicle} onClose={() => setBilgiAcik(false)} />
     </Screen>
+  );
+}
+
+const BITIS_RENGI = { yok: undefined, tamam: undefined, yaklasti: 'var(--amber)', gecti: 'var(--red)' } as const;
+
+/** Detaylı araç bilgileri (dolu alanlar) ve iş emirlerinden km geçmişi */
+function AracBilgileri({ vehicle: v, km }: { vehicle: Vehicle; km: ReturnType<typeof kmGecmisi> }) {
+  const bugun = dayKey();
+  const satirlar: [string, string | undefined, string?][] = [
+    ['Yakıt', v.fuel && FUEL_LABELS[v.fuel]],
+    ['Vites', v.transmission && TRANSMISSION_LABELS[v.transmission]],
+    ['Motor hacmi', v.engineSize],
+    ['Renk', v.color],
+    ['Motor no', v.engineNo],
+    ['Muayene', v.inspectionUntil && gunAyYil(v.inspectionUntil), BITIS_RENGI[bitisDurumu(v.inspectionUntil, bugun)]],
+    ['Trafik sigortası', v.insuranceUntil && gunAyYil(v.insuranceUntil), BITIS_RENGI[bitisDurumu(v.insuranceUntil, bugun)]],
+    ['Kasko', v.cascoUntil && gunAyYil(v.cascoUntil), BITIS_RENGI[bitisDurumu(v.cascoUntil, bugun)]],
+  ];
+  const dolu = satirlar.filter(([, d]) => d);
+  return (
+    <Card>
+      {dolu.length === 0 && !v.note && km.length === 0 ? (
+        <div className={s.small}>Ek bilgi girilmemiş.</div>
+      ) : (
+        <>
+          {dolu.map(([etiket, deger, renk]) => (
+            <div key={etiket} className={s.rowBottom}>
+              <span className={s.small}>{etiket}</span>
+              <span style={{ fontWeight: 600, color: renk }}>{deger}</span>
+            </div>
+          ))}
+          {v.note && <div className={s.small} style={{ marginTop: 8 }}>{v.note}</div>}
+          {km.length > 0 && (
+            <div className={s.small} style={{ marginTop: 8 }}>
+              Km geçmişi: {km.map((k) => `${k.km.toLocaleString('tr-TR')} (${formatShortDate(k.date)})`).join(' → ')}
+            </div>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

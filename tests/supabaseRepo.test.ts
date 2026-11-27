@@ -15,6 +15,7 @@ import { aracMusteriSozlesmesi } from './sozlesme/aracMusteri';
 import { cariMesajSozlesmesi } from './sozlesme/cariMesaj';
 import { isEmriSozlesmesi } from './sozlesme/isEmri';
 import { kalemTeklifSozlesmesi } from './sozlesme/kalemTeklif';
+import { musteriSozlesmesi } from './sozlesme/musteri';
 import { stokKasaSozlesmesi } from './sozlesme/stokKasa';
 import { takipSozlesmesi } from './sozlesme/takip';
 
@@ -40,6 +41,10 @@ describe('test ortamı', () => {
 
 describe('Supabase repo: araç ve müşteri', () => {
   aracMusteriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
+});
+
+describe('Supabase repo: müşteri (Plan 3)', () => {
+  musteriSozlesmesi(async () => (await yeniDukkanRepo(ortam)).repo);
 });
 
 describe('Supabase repo: iş emri', () => {
@@ -524,8 +529,8 @@ describe('Supabase repo: stok, parçacı ve kasa', () => {
     const detay = (await calisan.getStockDetail(filtre.id))!;
     expect(detay).toMatchObject({ qty: 3, movements: [] });
     expect(detay.item.purchasePrice).toBe(0);
-    // Parçacı kartı görünür, borç bakiyesi gizli (0)
-    expect((await calisan.listSuppliers()).find((s) => s.supplier.id === parcaci.id)?.balance).toBe(0);
+    // Parçacı kartı görünür, borç bakiyesi gizli (null: ekranda gösterilmez)
+    expect((await calisan.listSuppliers()).find((s) => s.supplier.id === parcaci.id)?.balance).toBeNull();
     expect((await sahip.listSuppliers()).find((s) => s.supplier.id === parcaci.id)?.balance).toBe(54000);
     // Sayım yapabilir; yeni kart açabilir ama alış fiyatı yazamaz
     await calisan.adjustStock(filtre.id, 2, ' sayım ');
@@ -726,5 +731,15 @@ describe('Supabase repo: stok, parçacı ve kasa', () => {
     expect(g14.summary).toMatchObject({ income: 1111, expense: 0, net: 1111 });
     expect(g14.summary.byMethod.kart.income).toBe(1111);
     expect(g15.date).toBe('2019-08-15');
+  });
+});
+
+describe('Supabase repo: kasa yetkisiz çalışan (Plan 3)', () => {
+  it('parçacı listesinde bakiye null gelir', async () => {
+    const c = await yeniDukkanRepo(ortam, { rol: 'calisan', kasaGorur: false });
+    await ortam.q(`insert into parcacilar (dukkan_id, ad) values ($1, 'Parçacı')`, [c.dukkanId]);
+    const liste = await c.repo.listSuppliers();
+    expect(liste).toHaveLength(1);
+    expect(liste[0].balance).toBeNull();
   });
 });

@@ -7,13 +7,15 @@ import { workOrderProfit } from '../../domain/profit';
 import type { StockMovement, WorkOrder, WorkOrderItem } from '../../domain/types';
 import { STATUS_LABELS } from '../../domain/workOrder';
 import { odemeYontemiDogrula } from '../ortak/dogrulama';
-import { RepoError, type Repo, type WorkOrderDetail, type WorkOrderSummary } from '../types';
+import { RepoError, type OpenStatus, type Repo, type WorkOrderDetail, type WorkOrderSummary } from '../types';
 import { DURUM_GECILEMEZ, type RpcIstemcisi } from './rpc';
 
 export type IsEmriBolumu = Pick<
   Repo,
   | 'openWorkOrder'
   | 'listOpenWorkOrders'
+  | 'countOpenWorkOrders'
+  | 'listWorkOrders'
   | 'getWorkOrderDetail'
   | 'setWorkOrderStatus'
   | 'deliverWorkOrder'
@@ -66,6 +68,13 @@ export function isEmriBolumu(
 
     async listOpenWorkOrders() {
       const liste = await rpc.cagir<AcikIsEmriJson[]>('acik_is_emirleri', { p_dukkan: dukkanId });
+      return liste.map(({ items, ...ozet }) => ({ ...ozet, totals: approvedTotals(items) }));
+    },
+
+    countOpenWorkOrders: () => rpc.cagir<Record<OpenStatus, number>>('is_emri_sayilari', { p_dukkan: dukkanId }),
+
+    async listWorkOrders(q) {
+      const liste = await rpc.cagir<AcikIsEmriJson[]>('is_emirleri_listele', { p_dukkan: dukkanId, p_sorgu: q });
       return liste.map(({ items, ...ozet }) => ({ ...ozet, totals: approvedTotals(items) }));
     },
 

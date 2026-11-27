@@ -41,7 +41,7 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
     },
     ...aracMusteriBolumu(rpc, dukkanId, yaz),
     ...isEmriBolumu(rpc, dukkanId, yaz),
-    ...kalemTeklifBolumu(rpc, yaz),
+    ...kalemTeklifBolumu(rpc, yaz, dukkanId),
     ...cariMesajBolumu(rpc, dukkanId, yaz),
     ...stokKasaBolumu(rpc, dukkanId, yaz),
     async loadSeed() {

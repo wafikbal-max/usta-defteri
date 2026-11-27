@@ -163,4 +163,49 @@ export function isEmriSozlesmesi(yeni: () => Promise<Repo>, { atla = [] }: { atl
       await expect(repo.deliverWorkOrder(wo.id)).rejects.toThrow('Teslim edilmiş iş emri değiştirilemez.');
     });
   });
+
+  describe('sayaç ve sayfalı liste', () => {
+    async function arac(plate: string, name: string, phone: string) {
+      return repo.createVehicle({ plate, brand: 'Fiat', model: 'Egea', owner: { create: { name, phone, whatsappConsent: true } } });
+    }
+
+    it('açık iş emirlerini durumlara göre sayar, teslim sayılmaz', async () => {
+      const a = await arac('34 abc 123', 'Ali Veli', '0532 000 00 01');
+      const w1 = await repo.openWorkOrder({ vehicleId: a.id, complaint: 'a' });
+      const w2 = await repo.openWorkOrder({ vehicleId: a.id, complaint: 'b' });
+      await repo.openWorkOrder({ vehicleId: a.id, complaint: 'c' });
+      const w4 = await repo.openWorkOrder({ vehicleId: a.id, complaint: 'd' });
+      await repo.setWorkOrderStatus(w1.id, 'serviste');
+      await repo.setWorkOrderStatus(w2.id, 'hazir');
+      await repo.deliverWorkOrder(w4.id);
+      const s = await repo.countOpenWorkOrders();
+      expect(s).toEqual({ kabul: 1, serviste: 1, onay_bekliyor: 0, hazir: 1 });
+      expect('teslim' in s).toBe(false);
+    });
+
+    it('duruma ve aramaya göre süzer', async () => {
+      const a = await arac('34 abc 123', 'İSMAİL TEST', '0532 000 00 01');
+      const b = await arac('06 xy 99', 'Veli Kaya', '0532 000 00 02');
+      const wa = await repo.openWorkOrder({ vehicleId: a.id, complaint: 'a' });
+      await repo.openWorkOrder({ vehicleId: b.id, complaint: 'b' });
+      await repo.deliverWorkOrder(wa.id);
+      const sayfa = { limit: 50, offset: 0 };
+      expect((await repo.listWorkOrders({ ...sayfa, status: 'teslim' })).map((r) => r.workOrder.id)).toEqual([wa.id]);
+      expect(await repo.listWorkOrders({ ...sayfa, status: 'acik' })).toHaveLength(1);
+      expect(await repo.listWorkOrders(sayfa)).toHaveLength(2);
+      expect((await repo.listWorkOrders({ ...sayfa, search: '34 abc' })).map((r) => r.vehicle.plate)).toEqual(['34ABC123']);
+      expect((await repo.listWorkOrders({ ...sayfa, search: 'ismail' })).map((r) => r.workOrder.id)).toEqual([wa.id]);
+      expect((await repo.listWorkOrders({ ...sayfa, search: wa.no })).map((r) => r.workOrder.id)).toEqual([wa.id]);
+    });
+
+    it('sayfalar kesişmez, birleşimi tamdır', async () => {
+      const a = await arac('34 abc 123', 'Ali Veli', '0532 000 00 01');
+      for (const c of ['a', 'b', 'c']) await repo.openWorkOrder({ vehicleId: a.id, complaint: c });
+      const s1 = (await repo.listWorkOrders({ limit: 2, offset: 0 })).map((r) => r.workOrder.id);
+      const s2 = (await repo.listWorkOrders({ limit: 2, offset: 2 })).map((r) => r.workOrder.id);
+      expect(s1).toHaveLength(2);
+      expect(s2).toHaveLength(1);
+      expect(new Set([...s1, ...s2]).size).toBe(3);
+    });
+  });
 }

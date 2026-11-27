@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { repo, type SupplierDetail } from '../../data/repo';
 import type { PaymentMethod } from '../../domain/types';
+import { useYetki } from '../../giris/yetki';
 import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
 import { useQuery } from '../../hooks/useQuery';
 import { formatDateTime, formatMoney, kurusToInput, parseMoney } from '../../lib/format';
@@ -17,8 +18,19 @@ import { METHOD_LABELS, METHOD_OPTIONS } from '../shared/options';
 import s from './shop.module.css';
 import { SupplierSheet } from './SuppliersScreen';
 
-/** Parçacı detayı: borç/ödeme hareketleri, ödeme yapma, WhatsApp */
+/** Parçacı detayı: borç/ödeme hareketleri, ödeme yapma, WhatsApp. Kasa yetkisi yoksa istek gönderilmez. */
 export function SupplierDetailScreen() {
+  if (!useYetki().kasaGorur) {
+    return (
+      <Screen title="Parçacı" back>
+        <Card>Parçacı hesabını yalnız kasa yetkisi olan görür.</Card>
+      </Screen>
+    );
+  }
+  return <SupplierDetailIcerik />;
+}
+
+function SupplierDetailIcerik() {
   const { id = '' } = useParams();
   const { data: d, loading } = useQuery(() => repo.getSupplierDetail(id), [id]);
   const { data: shop } = useQuery(() => repo.getShop(), []);

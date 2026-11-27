@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { repo, type CashDayView, type CashEntryView } from '../../data/repo';
 import { CASH_CATEGORY_LABELS, type CashCategory, type PaymentMethod } from '../../domain/types';
+import { useYetki } from '../../giris/yetki';
 import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
 import { useQuery } from '../../hooks/useQuery';
 import { addDays, dayKey, formatDayKey } from '../../lib/date';
@@ -25,8 +26,19 @@ function timestampFor(date: string): string {
 
 const timeOf = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-/** Dükkan → Kasa: günün tek ekran özeti */
+/** Dükkan → Kasa: günün tek ekran özeti. Kasa yetkisi yoksa istek gönderilmez, açık metin gösterilir. */
 export function CashScreen() {
+  if (!useYetki().kasaGorur) {
+    return (
+      <ShopLayout>
+        <Card>Kasa yetkiniz yok.</Card>
+      </ShopLayout>
+    );
+  }
+  return <CashDay />;
+}
+
+function CashDay() {
   const [date, setDate] = useState(dayKey());
   const today = dayKey();
   const { data: view, loading } = useQuery(() => repo.getCashDay(date), [date]);
@@ -97,6 +109,22 @@ export function CashScreen() {
                 </div>
               )}
               {view.dayClose.note && <div className={ss.small}>Not: {view.dayClose.note}</div>}
+              {view.dayClose.revisions && view.dayClose.revisions.length > 0 && (
+                <details className={ss.small}>
+                  <summary style={{ cursor: 'pointer', minHeight: 32 }}>
+                    Bu gün {view.dayClose.revisions.length + 1}. kez kapatıldı — önceki kapanışlar
+                  </summary>
+                  {view.dayClose.revisions.map((r, i) => (
+                    <div key={i} className={ss.totalRow}>
+                      <span>
+                        {timeOf(r.closedAt)} · sayılan {formatMoney(r.countedCash)}
+                        {r.note ? ` · ${r.note}` : ''}
+                      </span>
+                      <DiffText diff={r.difference} />
+                    </div>
+                  ))}
+                </details>
+              )}
             </div>
           )}
 

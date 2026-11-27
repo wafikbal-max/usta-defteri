@@ -30,10 +30,16 @@ create or replace function j_dukkan(d dukkanlar) returns jsonb language sql stab
     'updatedAt', iso(d.guncelleme))
 $$;
 
+-- Detaylı alanlar (Plan 3) yalnız doluysa yazılır (TypeScript'te isteğe bağlı)
 create or replace function j_musteri(m musteriler) returns jsonb language sql immutable as $$
   select jsonb_build_object(
     'id', m.id, 'shopId', m.dukkan_id, 'createdAt', iso(m.olusturma), 'updatedAt', iso(m.guncelleme),
     'name', m.ad, 'phone', m.telefon, 'whatsappConsent', m.telefon_whatsapp)
+  || jsonb_strip_nulls(jsonb_build_object(
+    'phone2', m.telefon2, 'address', m.adres, 'city', m.il, 'district', m.ilce, 'kind', m.tur,
+    'companyTitle', m.unvan, 'taxOffice', m.vergi_dairesi, 'taxNo', m.vergi_no,
+    'birthday', to_char(m.dogum_gunu, 'YYYY-MM-DD'), 'source', m.kaynak, 'sourceNote', m.kaynak_not, 'note', m.not_metni,
+    'kvkkConsentAt', iso(m.kvkk_onay_tarihi), 'campaignConsentAt', iso(m.kampanya_izin_tarihi)))
 $$;
 
 create or replace function j_arac(a araclar) returns jsonb language sql stable as $$
@@ -45,7 +51,10 @@ create or replace function j_arac(a araclar) returns jsonb language sql stable a
                                 'customerId', s.musteri_id, 'from', iso(s.baslangic), 'to', iso(s.bitis))
                               order by s.baslangic, s.bitis nulls last)
                                 from arac_sahiplikleri s where s.arac_id = a.id), '[]'::jsonb))
-  || jsonb_strip_nulls(jsonb_build_object('vin', a.sasi_no, 'year', a.yil, 'km', a.km))
+  || jsonb_strip_nulls(jsonb_build_object('vin', a.sasi_no, 'year', a.yil, 'km', a.km,
+       'fuel', a.yakit, 'transmission', a.vites, 'engineSize', a.motor_hacmi, 'engineNo', a.motor_no, 'color', a.renk,
+       'inspectionUntil', to_char(a.muayene_bitis, 'YYYY-MM-DD'), 'insuranceUntil', to_char(a.sigorta_bitis, 'YYYY-MM-DD'),
+       'cascoUntil', to_char(a.kasko_bitis, 'YYYY-MM-DD'), 'note', a.not_metni))
 $$;
 
 create or replace function j_is_emri(w is_emirleri) returns jsonb language sql immutable as $$
@@ -120,6 +129,56 @@ begin
                     where m.dukkan_id = p_dukkan and m.kayit_durumu = 'aktif'), '[]'::jsonb);
 end $$;
 
+-- İç yardımcı: detaylı müşteri alanları (Plan 3). Anahtar varsa yazılır; boş metin ya da null siler.
+-- Biçim: doğum günü gerçek takvim günü, vergi no 10–11 rakam, ikinci telefon 90XXXXXXXXXX. Bireyselde firma alanları silinir.
+create or replace function metin_ya_da_null(p jsonb, p_anahtar text) returns text language sql immutable as $$
+  select nullif(btrim(coalesce(p->>p_anahtar, '')), '')
+$$;
+
+create or replace function musteri_ayrinti_yaz(p_musteri uuid, p_bilgi jsonb) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v jsonb := p_bilgi; v_dogum date; v_metin text;
+begin
+  v_metin := metin_ya_da_null(v, 'birthday');
+  if v ? 'birthday' and v_metin is not null then
+    begin
+      v_dogum := v_metin::date;
+    exception when others then raise exception 'gecersiz_bilgi';
+    end;
+    if to_char(v_dogum, 'YYYY-MM-DD') <> v_metin then raise exception 'gecersiz_bilgi'; end if;
+  end if;
+  if v ? 'taxNo' and metin_ya_da_null(v, 'taxNo') !~ '^[0-9]{10,11}$' then raise exception 'gecersiz_bilgi'; end if;
+  if v ? 'phone2' and metin_ya_da_null(v, 'phone2') !~ '^90[0-9]{10}$' then raise exception 'gecersiz_bilgi'; end if;
+  if v ? 'kind' and coalesce(v->>'kind', '') not in ('bireysel', 'firma') then raise exception 'gecersiz_bilgi'; end if;
+  if v ? 'source' and v->>'source' is not null and v->>'source' not in ('tavsiye', 'google', 'sosyal_medya', 'yoldan', 'diger') then
+    raise exception 'gecersiz_bilgi';
+  end if;
+  begin
+    perform (v->>'kvkkConsentAt')::timestamptz, (v->>'campaignConsentAt')::timestamptz;
+  exception when others then raise exception 'gecersiz_bilgi';
+  end;
+  update musteriler set
+    telefon2 = case when v ? 'phone2' then metin_ya_da_null(v, 'phone2') else telefon2 end,
+    adres = case when v ? 'address' then metin_ya_da_null(v, 'address') else adres end,
+    il = case when v ? 'city' then metin_ya_da_null(v, 'city') else il end,
+    ilce = case when v ? 'district' then metin_ya_da_null(v, 'district') else ilce end,
+    tur = case when v ? 'kind' then v->>'kind' else tur end,
+    unvan = case when v ? 'companyTitle' then metin_ya_da_null(v, 'companyTitle') else unvan end,
+    vergi_dairesi = case when v ? 'taxOffice' then metin_ya_da_null(v, 'taxOffice') else vergi_dairesi end,
+    vergi_no = case when v ? 'taxNo' then metin_ya_da_null(v, 'taxNo') else vergi_no end,
+    dogum_gunu = case when v ? 'birthday' then v_dogum else dogum_gunu end,
+    kaynak = case when v ? 'source' then v->>'source' else kaynak end,
+    kaynak_not = case when v ? 'sourceNote' then metin_ya_da_null(v, 'sourceNote') else kaynak_not end,
+    not_metni = case when v ? 'note' then metin_ya_da_null(v, 'note') else not_metni end,
+    kvkk_onay_tarihi = case when v ? 'kvkkConsentAt' then (v->>'kvkkConsentAt')::timestamptz else kvkk_onay_tarihi end,
+    kampanya_izin_tarihi = case when v ? 'campaignConsentAt' then (v->>'campaignConsentAt')::timestamptz else kampanya_izin_tarihi end
+  where id = p_musteri;
+  -- Bireysel müşteride firma bilgisi tutulmaz
+  update musteriler set unvan = null, vergi_dairesi = null, vergi_no = null
+   where id = p_musteri and tur = 'bireysel' and (unvan is not null or vergi_dairesi is not null or vergi_no is not null);
+end $$;
+revoke execute on function musteri_ayrinti_yaz(uuid, jsonb) from public, anon, authenticated;
+
 create or replace function musteri_guncelle(p_musteri uuid, p_bilgi jsonb) returns void
   language plpgsql security definer set search_path = public as $$
 declare v_dukkan uuid; v_telefon text;
@@ -142,6 +201,7 @@ begin
     telefon_whatsapp = case when p_bilgi ? 'whatsappConsent' then (p_bilgi->>'whatsappConsent')::boolean else telefon_whatsapp end,
     guncelleme = now()
   where id = p_musteri;
+  perform musteri_ayrinti_yaz(p_musteri, p_bilgi);
 end $$;
 
 -- İç yardımcı: müşteri seçimi ya da yeni müşteri (araç oluştururken / sahip değişirken). Çağıran yetkiyi denetler.
@@ -173,10 +233,33 @@ revoke execute on function musteri_coz(uuid, jsonb) from public, anon, authentic
 -- Araçlar
 -- =====================================================================
 -- p_arama: Türkçe küçük harfe çevrilmiş müşteri adı araması; p_plaka_arama: normalize plaka parçası
-create or replace function araclari_listele(p_dukkan uuid, p_arama text default '', p_plaka_arama text default null)
+-- p_sayfa (Plan 3): { limit, offset } verilirse plaka + id sırasıyla sayfalanır; verilmezse eski davranış (tam liste)
+drop function if exists araclari_listele(uuid, text, text);
+create or replace function araclari_listele(p_dukkan uuid, p_arama text default '', p_plaka_arama text default null,
+                                            p_sayfa jsonb default null)
   returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_limit int; v_offset int;
 begin
   if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if p_sayfa is not null then
+    select o_limit, o_offset into v_limit, v_offset from sayfa_dogrula(p_sayfa);
+    return coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'vehicle', j_arac(a),
+               'owner', case when m.id is null then null else j_musteri(m) end,
+               'openWorkOrder', case when w.id is null then null else j_is_emri(w) end,
+               'balance', case when m.id is null then 0 else musteri_bakiyesi(m.id) end)
+             order by a.plaka, a.id)
+        from (select a2.* from araclar a2 left join musteriler m2 on m2.id = a2.guncel_sahip_id
+               where a2.dukkan_id = p_dukkan
+                 and (coalesce(btrim(p_arama), '') = ''
+                      or (coalesce(p_plaka_arama, '') <> '' and position(p_plaka_arama in a2.plaka) > 0)
+                      or (m2.id is not null and position(p_arama in tr_kucuk(m2.ad)) > 0))
+               order by a2.plaka, a2.id limit v_limit offset v_offset) a
+        left join musteriler m on m.id = a.guncel_sahip_id
+        left join lateral (select x.* from is_emirleri x where x.arac_id = a.id and x.durum <> 'teslim'
+                            order by x.olusturma desc limit 1) w on true), '[]'::jsonb);
+  end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
              'vehicle', j_arac(a),
@@ -248,9 +331,46 @@ begin
             (p_bilgi->>'year')::int, (p_bilgi->>'km')::int, nullif(btrim(coalesce(p_bilgi->>'vin', '')), ''), v_sahip)
     returning id into v_arac;
   insert into arac_sahiplikleri (dukkan_id, arac_id, musteri_id) values (p_dukkan, v_arac, v_sahip);
+  perform arac_ayrinti_yaz(v_arac, p_bilgi);
   select * into a from araclar where id = v_arac;
   return j_arac(a);
 end $$;
+
+-- İç yardımcı: detaylı araç alanları (Plan 3). Anahtar varsa yazılır; boş metin ya da null siler.
+-- Tarihler gerçek takvim günü, yakıt/vites bilinen değer.
+create or replace function takvim_gunu(p jsonb, p_anahtar text) returns date
+  language plpgsql immutable set search_path = public as $$
+declare v_metin text := metin_ya_da_null(p, p_anahtar); v date;
+begin
+  if v_metin is null then return null; end if;
+  begin
+    v := v_metin::date;
+  exception when others then raise exception 'gecersiz_bilgi';
+  end;
+  if to_char(v, 'YYYY-MM-DD') <> v_metin then raise exception 'gecersiz_bilgi'; end if;
+  return v;
+end $$;
+
+create or replace function arac_ayrinti_yaz(p_arac uuid, p_bilgi jsonb) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v jsonb := p_bilgi; v_muayene date := takvim_gunu(p_bilgi, 'inspectionUntil');
+        v_sigorta date := takvim_gunu(p_bilgi, 'insuranceUntil'); v_kasko date := takvim_gunu(p_bilgi, 'cascoUntil');
+begin
+  if v ? 'fuel' and v->>'fuel' is not null and v->>'fuel' not in ('benzin', 'dizel', 'lpg', 'hibrit', 'elektrik') then raise exception 'gecersiz_bilgi'; end if;
+  if v ? 'transmission' and v->>'transmission' is not null and v->>'transmission' not in ('manuel', 'otomatik') then raise exception 'gecersiz_bilgi'; end if;
+  update araclar set
+    yakit = case when v ? 'fuel' then v->>'fuel' else yakit end,
+    vites = case when v ? 'transmission' then v->>'transmission' else vites end,
+    motor_hacmi = case when v ? 'engineSize' then metin_ya_da_null(v, 'engineSize') else motor_hacmi end,
+    motor_no = case when v ? 'engineNo' then metin_ya_da_null(v, 'engineNo') else motor_no end,
+    renk = case when v ? 'color' then metin_ya_da_null(v, 'color') else renk end,
+    muayene_bitis = case when v ? 'inspectionUntil' then v_muayene else muayene_bitis end,
+    sigorta_bitis = case when v ? 'insuranceUntil' then v_sigorta else sigorta_bitis end,
+    kasko_bitis = case when v ? 'cascoUntil' then v_kasko else kasko_bitis end,
+    not_metni = case when v ? 'note' then metin_ya_da_null(v, 'note') else not_metni end
+  where id = p_arac;
+end $$;
+revoke execute on function arac_ayrinti_yaz(uuid, jsonb) from public, anon, authenticated;
 
 create or replace function arac_guncelle(p_arac uuid, p_bilgi jsonb) returns void
   language plpgsql security definer set search_path = public as $$
@@ -267,6 +387,7 @@ begin
     sasi_no = case when p_bilgi ? 'vin' then nullif(btrim(coalesce(p_bilgi->>'vin', '')), '') else sasi_no end,
     guncelleme = now()
   where id = p_arac;
+  perform arac_ayrinti_yaz(p_arac, p_bilgi);
 end $$;
 
 -- Araç satıldı: eski sahibin dönemi kapanır, yeni dönem açılır (eski sahibin borcu eskide kalır)
@@ -1172,11 +1293,17 @@ create or replace function j_kasa(k kasa_hareketleri) returns jsonb language sql
 $$;
 revoke execute on function j_kasa(kasa_hareketleri) from public, anon, authenticated;
 
-create or replace function j_gun_sonu(g gun_sonlari) returns jsonb language sql immutable as $$
+-- revisions (Plan 3): önceki kapanışlar, yeniden eskiye; hiç yeniden kapatılmadıysa anahtar yok
+create or replace function j_gun_sonu(g gun_sonlari) returns jsonb language sql stable as $$
   select jsonb_build_object(
     'id', g.id, 'shopId', g.dukkan_id, 'createdAt', iso(g.kapanis), 'updatedAt', iso(g.kapanis),
     'date', to_char(g.gun, 'YYYY-MM-DD'), 'expectedCash', g.beklenen_nakit, 'countedCash', g.sayilan_nakit,
     'difference', g.fark, 'note', g.not_metni, 'closedAt', iso(g.kapanis))
+  || jsonb_strip_nulls(jsonb_build_object('revisions', (
+       select jsonb_agg(jsonb_build_object('expectedCash', h.beklenen_nakit, 'countedCash', h.sayilan_nakit,
+                                           'difference', h.fark, 'note', h.not_metni, 'closedAt', iso(h.kapanis))
+                        order by h.kapanis desc, h.kayit desc)
+         from gun_sonu_gecmisi h where h.dukkan_id = g.dukkan_id and h.gun = g.gun)))
 $$;
 revoke execute on function j_gun_sonu(gun_sonlari) from public, anon, authenticated;
 
@@ -1375,7 +1502,7 @@ begin
              'supplier', j_parcaci(p),
              'balance', case when v_kasa then coalesce((select sum(case when h.tur = 'borc' then h.tutar else -h.tutar end)
                                                           from parcaci_hareketleri h where h.parcaci_id = p.id), 0)::bigint
-                             else 0 end) order by p.ad, p.id)
+                             end) order by p.ad, p.id)
       from parcacilar p where p.dukkan_id = p_dukkan), '[]'::jsonb);
 end $$;
 
@@ -1525,11 +1652,15 @@ begin
     raise exception 'gun_kapali';
   end if;
   v_beklenen := beklenen_nakit(p_dukkan, p_gun);
-  insert into gun_sonlari (dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, not_metni, kapanis)
-    values (p_dukkan, p_gun, v_beklenen, p_sayilan, p_sayilan - v_beklenen, btrim(coalesce(p_not, '')), now())
+  -- Yeniden kapatma: önceki kapanış geçmişe kopyalanır (iz), sonra üzerine yazılır
+  insert into gun_sonu_gecmisi (dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, not_metni, kapanis, kapatan)
+    select dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, not_metni, kapanis, kapatan
+      from gun_sonlari where dukkan_id = p_dukkan and gun = p_gun for update;
+  insert into gun_sonlari (dukkan_id, gun, beklenen_nakit, sayilan_nakit, fark, not_metni, kapanis, kapatan)
+    values (p_dukkan, p_gun, v_beklenen, p_sayilan, p_sayilan - v_beklenen, btrim(coalesce(p_not, '')), now(), auth.uid())
     on conflict (dukkan_id, gun) do update
       set beklenen_nakit = excluded.beklenen_nakit, sayilan_nakit = excluded.sayilan_nakit, fark = excluded.fark,
-          not_metni = excluded.not_metni, kapanis = excluded.kapanis
+          not_metni = excluded.not_metni, kapanis = excluded.kapanis, kapatan = excluded.kapatan
     returning * into g;
   return j_gun_sonu(g);
 end $$;

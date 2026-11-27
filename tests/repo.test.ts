@@ -10,6 +10,7 @@ import type { Repo } from '../src/data/types';
 import { aracMusteriSozlesmesi } from './sozlesme/aracMusteri';
 import { isEmriSozlesmesi } from './sozlesme/isEmri';
 import { kalemTeklifSozlesmesi } from './sozlesme/kalemTeklif';
+import { musteriSozlesmesi } from './sozlesme/musteri';
 
 let repo: Repo;
 let n = 0;
@@ -23,6 +24,7 @@ const yeni = async () => createDexieRepo(`test-${++n}`);
 aracMusteriSozlesmesi(yeni);
 isEmriSozlesmesi(yeni);
 kalemTeklifSozlesmesi(yeni);
+musteriSozlesmesi(yeni);
 
 async function newVehicleWithOrder() {
   const vehicle = await repo.createVehicle({

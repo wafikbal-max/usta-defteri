@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const kok = fileURLToPath(new URL('..', import.meta.url)); // supabase/
 const oku = (f) => readFileSync(`${kok}/${f}`, 'utf8');
-export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'izinler.sql'];
+export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'panel.sql', 'izinler.sql'];
 
 /**
  * Test veritabanını kurar. Varsayılan: altı dosya iki kez (tekrar çalıştırılabilirlik).

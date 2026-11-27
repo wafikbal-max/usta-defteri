@@ -18,6 +18,14 @@ import { DukkanSec } from './giris/DukkanSec';
 import { GirisEkrani } from './giris/GirisEkrani';
 import { MusteriBekleme } from './giris/MusteriBekleme';
 import { OturumSaglayici, useOturum } from './giris/oturum';
+import { useGenisEkran } from './hooks/useGenisEkran';
+import { IsEmirleriSayfasi } from './panel/IsEmirleriSayfasi';
+import { MusterilerSayfasi } from './panel/MusterilerSayfasi';
+import { AraclarSayfasi } from './panel/AraclarSayfasi';
+import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
+import { PanelKabugu } from './panel/PanelKabugu';
+import { onayBekleyenSayisi } from './domain/isEmriSayilari';
+import type { ReactNode } from 'react';
 import { FeedbackProvider } from './ui/feedback';
 import { TabBar } from './ui/Layout';
 import s from './App.module.css';
@@ -35,12 +43,15 @@ export function App() {
           <Route element={<OturumKapisi />}>
           <Route path="/is-emri/:id/fis" element={<ReceiptScreen />} />
 
-          {/* Usta uygulaması: alt sekme çubuklu kabuk */}
-          <Route element={<AppShell />}>
+          {/* Usta uygulaması: geniş ekranda panel (sol menü), dar ekranda alt sekme çubuklu kabuk */}
+          <Route element={<Kabuk />}>
             <Route path="/" element={<VehiclesScreen />} />
             <Route path="/arac/:id" element={<VehicleDetailScreen />} />
-            <Route path="/is-emirleri" element={<WorkOrdersScreen />} />
+            <Route path="/is-emirleri" element={<GenisDar genis={<IsEmirleriSayfasi />} dar={<WorkOrdersScreen />} />} />
             <Route path="/is-emri/:id" element={<WorkOrderDetailScreen />} />
+            <Route path="/musteriler" element={<MusterilerSayfasi />} />
+            <Route path="/musteri/:id" element={<MusteriDetaySayfasi />} />
+            <Route path="/araclar" element={<GenisDar genis={<AraclarSayfasi />} dar={<VehiclesScreen />} />} />
             <Route path="/veresiye" element={<CreditScreen />} />
             <Route path="/dukkan" element={<Navigate to="/dukkan/kasa" replace />} />
             <Route path="/dukkan/kasa" element={<CashScreen />} />
@@ -77,6 +88,24 @@ function OturumKapisi() {
   }
 }
 
+/** Ekran genişliğine göre kabuk: web'de ≥1024 px panel, değilse telefon kabuğu */
+function Kabuk() {
+  const genis = useGenisEkran();
+  const onayBekleyen = useOnayBekleyen();
+  return genis ? <PanelKabugu rozetler={{ '/is-emirleri': onayBekleyen }} /> : <AppShell />;
+}
+
+/** Aynı yolda geniş ekranda panel sayfası, dar ekranda telefon ekranı */
+function GenisDar({ genis, dar }: { genis: ReactNode; dar: ReactNode }) {
+  return <>{useGenisEkran() ? genis : dar}</>;
+}
+
+/** Onay bekleyen iş emri sayısı (sayaç sorgusu; tam liste indirilmez) */
+function useOnayBekleyen(): number {
+  const { data } = useQuery(() => repo.countOpenWorkOrders(), []);
+  return data ? onayBekleyenSayisi(data) : 0;
+}
+
 /** Usta ekranlarının ortak kabuğu: ortalanmış telefon kolonu + alt sekme çubuğu */
 function AppShell() {
   return (
@@ -89,7 +118,5 @@ function AppShell() {
 
 /** Sekme çubuğu: İş Emirleri sekmesinde onay bekleyen sayısını rozet olarak gösterir */
 function Tabs() {
-  const { data } = useQuery(() => repo.listOpenWorkOrders(), []);
-  const waiting = data?.filter((o) => o.workOrder.status === 'onay_bekliyor').length ?? 0;
-  return <TabBar badges={{ '/is-emirleri': waiting }} />;
+  return <TabBar badges={{ '/is-emirleri': useOnayBekleyen() }} />;
 }

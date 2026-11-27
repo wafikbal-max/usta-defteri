@@ -54,6 +54,9 @@ Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Te
 
 1. Küçük düzeltmeler: canlı modda "Örnek verileri yükle" düğmesi gizlenmeli (basınca hata veriyor); iş emri ekranındaki
    "Şimdilik veriler bu cihazda…" takip metni canlıda yanlış.
-2. **Plan 3** (web paneli). Bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
+2. **Plan 3** (web paneli) — plan: `docs/superpowers/plans/2026-11-27-plan-3-web-paneli.md`. 27.11.2026: Görev 1–7 bitti
+   (panel kabuğu, sayfalı iş emri/müşteri/araç listeleri, detaylı kayıt, zaman çizelgesi, kasa yetkisiz parça, gün sonu izi),
+   **commit'siz** main çalışma ağacında; ilerleme defteri `.superpowers/sdd/2026-11-27-plan-3-web-paneli/progress.md`.
+   Sıradaki: Görev 8 (çalışan daveti SQL + `calisan-katil` Edge Function). Canlı SQL henüz çalıştırılmadı (Görev 12). Bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
    onay rozeti için sayaç sorgusu/sayfalama, gün sonu yeniden kapatmada iz.
 3. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.

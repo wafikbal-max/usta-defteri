@@ -39,11 +39,38 @@ export interface Shop {
   updatedAt: ISODate;
 }
 
+export type CustomerSource = 'tavsiye' | 'google' | 'sosyal_medya' | 'yoldan' | 'diger';
+export const CUSTOMER_SOURCE_LABELS: Record<CustomerSource, string> = {
+  tavsiye: 'Tavsiye',
+  google: 'Google',
+  sosyal_medya: 'Sosyal medya',
+  yoldan: 'Yoldan geçerken',
+  diger: 'Diğer',
+};
+
 export interface Customer extends Base {
   name: string;
   /** 90XXXXXXXXXX biçiminde */
   phone: string;
   whatsappConsent: boolean;
+  // ----- Detaylı kayıt (hepsi isteğe bağlı) -----
+  phone2?: string;
+  address?: string;
+  city?: string;
+  district?: string;
+  kind?: 'bireysel' | 'firma';
+  companyTitle?: string;
+  taxOffice?: string;
+  taxNo?: string;
+  /** YYYY-MM-DD */
+  birthday?: string;
+  source?: CustomerSource;
+  sourceNote?: string;
+  note?: string;
+  /** KVKK açık rıza tarihi */
+  kvkkConsentAt?: ISODate;
+  /** Kampanya bildirimi izni tarihi */
+  campaignConsentAt?: ISODate;
 }
 
 export interface OwnerPeriod {
@@ -63,7 +90,23 @@ export interface Vehicle extends Base {
   km?: number;
   currentOwnerId: ID;
   ownerHistory: OwnerPeriod[];
+  // ----- Detaylı kayıt (hepsi isteğe bağlı) -----
+  fuel?: Fuel;
+  transmission?: Transmission;
+  engineSize?: string;
+  engineNo?: string;
+  color?: string;
+  /** Muayene / trafik sigortası / kasko bitişi (YYYY-MM-DD) */
+  inspectionUntil?: string;
+  insuranceUntil?: string;
+  cascoUntil?: string;
+  note?: string;
 }
+
+export type Fuel = 'benzin' | 'dizel' | 'lpg' | 'hibrit' | 'elektrik';
+export const FUEL_LABELS: Record<Fuel, string> = { benzin: 'Benzin', dizel: 'Dizel', lpg: 'LPG', hibrit: 'Hibrit', elektrik: 'Elektrik' };
+export type Transmission = 'manuel' | 'otomatik';
+export const TRANSMISSION_LABELS: Record<Transmission, string> = { manuel: 'Manuel', otomatik: 'Otomatik' };
 
 export type WorkOrderStatus = 'kabul' | 'serviste' | 'onay_bekliyor' | 'hazir' | 'teslim';
 
@@ -288,6 +331,16 @@ export interface DayClose extends Base {
   expectedCash: Kurus;
   countedCash: Kurus;
   /** sayılan − beklenen (eksi: kasa eksik) */
+  difference: Kurus;
+  note: string;
+  closedAt: ISODate;
+  /** Önceki kapanışlar (gün yeniden kapatıldıysa; yeniden eskiye) */
+  revisions?: DayCloseRevision[];
+}
+
+export interface DayCloseRevision {
+  expectedCash: Kurus;
+  countedCash: Kurus;
   difference: Kurus;
   note: string;
   closedAt: ISODate;

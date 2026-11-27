@@ -18,8 +18,8 @@ import type {
   WorkOrderItem,
   WorkOrderStatusLog,
 } from '../../domain/types';
-import { kalemGirdisiniDogrula } from '../ortak/dogrulama';
-import { RepoError, type Repo, type WorkOrderDetail } from '../types';
+import { kalemGirdisiniDogrula, tutariDogrula } from '../ortak/dogrulama';
+import { RepoError, type MissingCostItem, type Repo, type WorkOrderDetail } from '../types';
 import type { RpcIstemcisi } from './rpc';
 
 export type KalemTeklifBolumu = Pick<
@@ -27,6 +27,8 @@ export type KalemTeklifBolumu = Pick<
   | 'addItem'
   | 'updateItem'
   | 'deleteItem'
+  | 'completeItemCost'
+  | 'listItemsMissingCost'
   | 'createQuote'
   | 'decideQuote'
   | 'getReceipt'
@@ -94,8 +96,17 @@ function yamaJson(patch: object): Record<string, unknown> {
 export function kalemTeklifBolumu(
   rpc: RpcIstemcisi,
   yaz: <T>(fn: () => Promise<T>) => Promise<T>,
+  dukkanId: string,
 ): KalemTeklifBolumu {
   return {
+    async completeItemCost(itemId, input) {
+      tutariDogrula(input.purchasePrice, 'Alış fiyatı', true);
+      if (input.purchasePayment.mode === 'borc' && !input.supplierId) throw new RepoError('Borçlanmak için parçacı seçin.');
+      await yaz(() => rpc.cagir<void>('kalem_maliyeti_tamamla', { p_kalem: itemId, p_bilgi: input }));
+    },
+
+    listItemsMissingCost: () => rpc.cagir<MissingCostItem[]>('maliyetsiz_kalemler', { p_dukkan: dukkanId }),
+
     async addItem(input) {
       kalemGirdisiniDogrula(input);
       return yaz(() => rpc.cagir<WorkOrderItem>('kalem_ekle', { p_bilgi: input }));

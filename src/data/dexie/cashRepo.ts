@@ -95,8 +95,16 @@ export function cashRepo(ctx: Ctx): Pick<Repo, 'getCashDay' | 'addExpense' | 'de
           const expected = expectedCash(cash, closes, input.date);
           const at = nowISO();
           const existing = closes.find((c) => c.date === input.date);
+          // Yeniden kapatma izi: önceki kapanış revisions başına eklenir
+          const revisions = existing
+            ? [
+                { expectedCash: existing.expectedCash, countedCash: existing.countedCash, difference: existing.difference, note: existing.note, closedAt: existing.closedAt },
+                ...(existing.revisions ?? []),
+              ]
+            : undefined;
           const record: DayClose = {
             ...(existing ?? base(shop.id, at)),
+            ...(revisions ? { revisions } : {}),
             date: input.date,
             expectedCash: expected,
             countedCash: input.countedCash,

@@ -19,16 +19,20 @@ export function SuppliersScreen() {
   const navigate = useNavigate();
   const [newOpen, setNewOpen] = useState(false);
   const { data: list, loading } = useQuery(() => repo.listSuppliers(), []);
-  const total = list?.reduce((sum, x) => sum + Math.max(0, x.balance), 0) ?? 0;
+  const total = list?.reduce((sum, x) => sum + Math.max(0, x.balance ?? 0), 0) ?? 0;
+  // Kasa yetkisi yoksa bakiyeler gelmez (null): toplam kartı ve bakiye sütunu çizilmez
+  const bakiyeGorunur = !!list && list.every((x) => x.balance !== null);
 
   return (
     <ShopLayout>
-      <div className={s.cards}>
-        <div className={`${s.statCard} ${s.cardWide}`}>
-          <span className={s.statLabel}>Parçacılara toplam borç</span>
-          <span className={`${s.statValue} ${total ? s.amber : ''}`}>{formatMoney(total)}</span>
+      {bakiyeGorunur && (
+        <div className={s.cards}>
+          <div className={`${s.statCard} ${s.cardWide}`}>
+            <span className={s.statLabel}>Parçacılara toplam borç</span>
+            <span className={`${s.statValue} ${total ? s.amber : ''}`}>{formatMoney(total)}</span>
+          </div>
         </div>
-      </div>
+      )}
       <Button variant="secondary" block onClick={() => setNewOpen(true)}>
         + Parçacı ekle
       </Button>
@@ -45,7 +49,7 @@ export function SuppliersScreen() {
                   <div className={ss.small}>{supplier.phone ? formatPhone(supplier.phone) : 'Telefon yok'}</div>
                 </div>
                 <div className={ss.right}>
-                  {balance > 0 ? (
+                  {balance === null ? null : balance > 0 ? (
                     <>
                       <div className={ss.small}>Borcumuz</div>
                       <Money value={balance} tone="debt" />

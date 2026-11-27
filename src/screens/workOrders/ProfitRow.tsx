@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Profit } from '../../domain/profit';
+import { useYetki } from '../../giris/yetki';
 import { formatMoney } from '../../lib/format';
 import s from '../screens.module.css';
 
@@ -9,6 +10,8 @@ import s from '../screens.module.css';
  */
 export function ProfitRow({ profit }: { profit: Profit }) {
   const [visible, setVisible] = useState(false);
+  // Kâr kasa yetkisine bağlı (alış fiyatları gizli olduğu için hesap da eksik olurdu)
+  if (!useYetki().kasaGorur) return null;
   return (
     <div className={s.totalRow} style={{ alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
       <span>Kâr (KDV hariç)</span>
