@@ -15,10 +15,19 @@ function json(durum: number, govde: unknown): Response {
   return new Response(JSON.stringify(govde), { status: durum, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
+/** Yeni anahtar sistemi (JSON sözlük, 'default' anahtarı) önce; yoksa eski tek anahtar (2026 sonunda kapanıyor). */
+function anahtarOku(yeni: string, eski: string): string | undefined {
+  try {
+    const sozluk = JSON.parse(Deno.env.get(yeni) ?? '{}') as Record<string, string>;
+    if (sozluk.default) return sozluk.default;
+  } catch { /* geçersiz JSON: eskiye düş */ }
+  return Deno.env.get(eski);
+}
+
 const url = Deno.env.get('SUPABASE_URL');
-const anahtar = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-// Mevcut şifreyi doğrulamak için (yalnız publishable/anon anahtar; Supabase'in kendi ortam değişkeni)
-const anonAnahtar = Deno.env.get('SUPABASE_ANON_KEY');
+const anahtar = anahtarOku('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+// Mevcut şifreyi doğrulamak için (yalnız publishable anahtar; Supabase'in kendi ortam değişkeni)
+const anonAnahtar = anahtarOku('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
 const admin = url && anahtar ? createClient(url, anahtar, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
 /** supabase-js hatasını içeriksiz bir Error'a çevirir (SQL hata anahtarı mesajda kalır: davet_gecersiz vb.) */

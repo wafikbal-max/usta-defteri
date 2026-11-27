@@ -51,7 +51,7 @@ where d.kod = 'OMERUS' and u.email = 'sahip@ornek.com';
 
 ## Müşteri girişi: `davet-kullan` Edge Function
 
-Supabase **Edge Functions → Deploy a new function** ile `davet-kullan` adında fonksiyon aç; `supabase/functions/davet-kullan/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`) yükle. Fonksiyon ayarlarında **Enforce JWT verification kapalı** olmalı (müşterinin henüz hesabı yok). `SUPABASE_URL`, `SUPABASE_ANON_KEY` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase'in kendi ortam değişkenleridir; elle anahtar girilmez.
+Supabase **Edge Functions → Deploy a new function** ile `davet-kullan` adında fonksiyon aç; `supabase/functions/davet-kullan/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`) yükle. Fonksiyon ayarlarında **Enforce JWT verification kapalı** olmalı (müşterinin henüz hesabı yok). `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS` (yoksa eski `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`) Supabase'in kendi ortam değişkenleridir; elle anahtar girilmez.
 
 ## İşgal edilmiş numara
 
