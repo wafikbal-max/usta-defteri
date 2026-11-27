@@ -340,3 +340,18 @@
   letter-spacing: 0.12em;
   text-align: center;
 }
+
+/* Müşteri daveti QR: iki temada da açık zemin (plaka renkleri sabit) */
+.qrKart {
+  width: 220px;
+  margin: 12px auto 0;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--plate-bg);
+  color: var(--plate-text);
+}
+.qrKart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

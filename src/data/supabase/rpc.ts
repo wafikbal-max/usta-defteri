@@ -81,6 +81,7 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   kendini_degistiremez: 'Kendi hesabınızı buradan değiştiremezsiniz.',
   sahip_degistirilemez: 'Dükkân sahibi değiştirilemez.',
   calisan_bulunamadi: 'Çalışan bulunamadı.',
+  kayit_onay_bekliyor: 'Önce müşterinin kaydını onaylayın.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';

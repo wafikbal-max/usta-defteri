@@ -1,5 +1,4 @@
 /** HesapRepo'nun Supabase uygulaması: panel.sql çalışan ve davet fonksiyonları. */
-import { RepoError } from '../types';
 import type { Calisan, CalisanDaveti, HesapRepo, UretilenDavet } from '../hesap';
 import type { RpcIstemcisi } from './rpc';
 
@@ -22,8 +21,9 @@ export function createHesapRepo(rpc: RpcIstemcisi, dukkanId: string): HesapRepo 
     async calisanGuncelle(kullaniciId, p) {
       await rpc.cagir('calisan_guncelle', { p_dukkan: dukkanId, p_kullanici: kullaniciId, p_bilgi: p });
     },
-    async musteriDavetiOlustur(_musteriId): Promise<UretilenDavet> {
-      throw new RepoError('Henüz hazır değil.');
+    async musteriDavetiOlustur(musteriId): Promise<UretilenDavet> {
+      const r = await rpc.cagir<{ kod: string; sonKullanma: string }>('musteri_daveti_olustur', { p_musteri: musteriId });
+      return { kod: r.kod, sonKullanma: r.sonKullanma };
     },
   };
 }

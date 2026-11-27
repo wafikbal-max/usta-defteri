@@ -5,6 +5,7 @@ import { bitisDurumu, kmGecmisi } from '../../domain/arac';
 import { FUEL_LABELS, TRANSMISSION_LABELS, type Vehicle } from '../../domain/types';
 import { dayKey, gunAyYil } from '../../lib/date';
 import { AracFormu } from '../../panel/AracFormu';
+import { DavetDugmesi } from '../../panel/DavetSheet';
 import { useQuery } from '../../hooks/useQuery';
 import { formatDate, formatShortDate } from '../../lib/format';
 import { formatPhone } from '../../lib/phone';
@@ -74,6 +75,7 @@ export function VehicleDetailScreen() {
             {owner?.whatsappConsent ? 'WhatsApp izni var' : 'WhatsApp izni yok'}
           </div>
           <div className={s.divider} />
+          {owner && <DavetDugmesi customer={owner} block />}
           <Button variant="ghost" block onClick={() => setOwnerOpen(true)}>
             Araç satıldı / sahibi değişti
           </Button>

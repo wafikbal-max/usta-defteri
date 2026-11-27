@@ -392,3 +392,20 @@ begin
   return v_davet.dukkan_id;
 end $$;
 revoke execute on function calisan_davet_kullan(text, text, uuid) from public, anon, authenticated;
+
+-- =====================================================================
+-- Müşteriye uygulama daveti (panel): kod + son kullanma. Kasa yetkisi gerekmez.
+-- =====================================================================
+create or replace function musteri_daveti_olustur(p_musteri uuid) returns jsonb
+  language plpgsql security definer set search_path = public, extensions as $$
+declare v_dukkan uuid; v_durum text; v_kod text; v_son timestamptz;
+begin
+  select dukkan_id, kayit_durumu into v_dukkan, v_durum from musteriler where id = p_musteri;
+  if v_dukkan is null or not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  if v_durum = 'onay_bekliyor' then raise exception 'kayit_onay_bekliyor'; end if;
+  v_kod := davet_olustur(p_musteri);
+  select son_kullanma into v_son from davetler
+   where musteri_id = p_musteri and kod_ozeti = davet_kod_ozeti(p_musteri, v_kod)
+   order by olusturma desc limit 1;
+  return jsonb_build_object('kod', v_kod, 'sonKullanma', v_son);
+end $$;

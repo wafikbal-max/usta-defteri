@@ -192,4 +192,22 @@ o.sonuc('üye gün sonu geçmişine doğrudan yazamaz',
     !!d3?.kod && !(await kullan('yeni.calisan@test.test', d3.kod, YENI)).hata && (await uyelik(YENI))[0]?.kasaGorur === false);
 }
 
+// ---------- Task 10: müşteriye uygulama daveti ----------
+{
+  const M10 = '00000000-0000-0000-0000-0000000010a1';
+  await o.q(`insert into musteriler (id, dukkan_id, ad, telefon) values ($1, $2, 'Davet On', '905550000410')`, [M10, D.A]);
+  const uret = (kim) => cagir(kim, 'musteri_daveti_olustur', '$1::uuid', M10);
+  const kontrol = async (kod) => (await o.servis('select davet_kontrol($1, $2) as s', ['905550000410', kod])).rows?.[0]?.s?.gecerli;
+  const r1 = await uret(U.calisanA);
+  const d1 = deger(r1);
+  o.sonuc('kasa yetkisiz çalışan müşteri daveti üretir', /^[0-9]{6}$/.test(d1?.kod ?? '') && !!d1?.sonKullanma, r1.hata);
+  o.sonuc('kod müşterinin telefonunda geçerli', (await kontrol(d1?.kod)) === true);
+  const d2 = deger(await uret(U.sahipA));
+  o.sonuc('ikinci üretim ilk kodu geçersiz kılar', d1?.kod === d2?.kod || (await kontrol(d1?.kod)) === false);
+  o.sonuc('B üyesi A müşterisine üretemez', hata(await uret(U.sahipB), 'yetki_yok'));
+  o.sonuc('müşteri hesabı üretemez', hata(await uret(U.m1), 'yetki_yok'));
+  await o.q(`update musteriler set kayit_durumu = 'onay_bekliyor' where id = $1`, [M10]);
+  o.sonuc('bekleyen kayıtta kayit_onay_bekliyor', hata(await uret(U.sahipA), 'kayit_onay_bekliyor'));
+}
+
 o.bitir();

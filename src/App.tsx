@@ -25,6 +25,7 @@ import { IsEmirleriSayfasi } from './panel/IsEmirleriSayfasi';
 import { MusterilerSayfasi } from './panel/MusterilerSayfasi';
 import { AraclarSayfasi } from './panel/AraclarSayfasi';
 import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
+import { DavetDugmesi } from './panel/DavetSheet';
 import { PanelKabugu } from './panel/PanelKabugu';
 import { onayBekleyenSayisi } from './domain/isEmriSayilari';
 import type { ReactNode } from 'react';
@@ -54,7 +55,7 @@ export function App() {
             <Route path="/is-emirleri" element={<GenisDar genis={<IsEmirleriSayfasi />} dar={<WorkOrdersScreen />} />} />
             <Route path="/is-emri/:id" element={<WorkOrderDetailScreen />} />
             <Route path="/musteriler" element={<MusterilerSayfasi />} />
-            <Route path="/musteri/:id" element={<MusteriDetaySayfasi />} />
+            <Route path="/musteri/:id" element={<MusteriDetaySayfasi davetDugmesi={(d) => <DavetDugmesi customer={d.customer} />} />} />
             <Route path="/araclar" element={<GenisDar genis={<AraclarSayfasi />} dar={<VehiclesScreen />} />} />
             <Route path="/veresiye" element={<CreditScreen />} />
             <Route path="/dukkan" element={<Navigate to="/dukkan/kasa" replace />} />
