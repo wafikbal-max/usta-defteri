@@ -1648,6 +1648,8 @@ begin
   if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
   if p_gun is null then raise exception 'tarih_gecersiz'; end if;
   if p_sayilan is null or p_sayilan < 0 then raise exception 'sayilan_gecersiz'; end if;
+  -- Aynı gün için eşzamanlı kapanışlar sırayla: ilk kapanışta kilitlenecek satır yokken de iz kaybolmaz
+  perform pg_advisory_xact_lock(hashtextextended('gun_sonu:' || p_dukkan::text || ':' || p_gun::text, 0));
   if not p_yeniden and exists (select 1 from gun_sonlari where dukkan_id = p_dukkan and gun = p_gun) then
     raise exception 'gun_kapali';
   end if;

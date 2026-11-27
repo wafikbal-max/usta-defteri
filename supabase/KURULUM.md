@@ -31,7 +31,8 @@ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 
 Supabase **Authentication → Sign In / Providers → "Allow new users to sign up"** kapatılır. Açık kalırsa publishable
 anahtarı olan herkes bir müşterinin iç adresini (`m90…@musteri.usta-defteri.invalid`) önceden kaydedip işgal edebilir.
-Kapalıyken de müşteri hesapları `davet-kullan` Edge Function'ında (yönetici API'si) açılır; usta hesapları panelden eklenir.
+Kapalıyken de müşteri hesapları `davet-kullan`, çalışan hesapları `calisan-katil` Edge Function'ında (yönetici API'si) açılır;
+dükkân sahibi hesabı panelden eklenir.
 
 ## İlk dükkân ve sahibi
 
@@ -53,6 +54,27 @@ where d.kod = 'OMERUS' and u.email = 'sahip@ornek.com';
 ## Müşteri girişi: `davet-kullan` Edge Function
 
 Supabase **Edge Functions → Deploy a new function** ile `davet-kullan` adında fonksiyon aç; `supabase/functions/davet-kullan/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`) yükle. Fonksiyon ayarlarında **Enforce JWT verification kapalı** olmalı (müşterinin henüz hesabı yok). `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS` (yoksa eski `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`) Supabase'in kendi ortam değişkenleridir; elle anahtar girilmez.
+
+## Çalışan girişi: `calisan-katil` Edge Function
+
+Aynı yolla `calisan-katil` adında ikinci bir fonksiyon aç; `supabase/functions/calisan-katil/` içindeki **iki dosyayı**
+(`index.ts`, `mantik.ts`) yükle; **Enforce JWT verification kapalı**. Sahip, panelde **Ayarlar → Çalışanlar → Çalışan davet et**
+ile ad + e-posta girer, 6 haneli kod üretir; çalışan `/calisan-katil` sayfasında e-posta + kod + şifreyle katılır.
+Bu e-postayla zaten hesap varsa şifre değişmez, mevcut şifre istenir. Kod 7 gün geçerli, tek kullanımlık.
+
+Kurulumdan sonra kontrol (giriş yapmış kullanıcı çalışan davet kodunu doğrudan kullanamamalı):
+
+```sql
+select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.proname like 'calisan_davet_%'
+   and has_function_privilege('authenticated', p.oid, 'execute') order by 1;
+-- Beklenen: calisan_davet_et (calisan_davet_kontrol / calisan_davet_kullan listede OLMAMALI)
+```
+
+## Müşteri daveti: QR için uygulama linki
+
+Panel müşteriye davet kodunu WhatsApp ile gönderir. Uygulamanın indirme linki `.env.local` dosyasında
+`VITE_UYGULAMA_LINKI=` olarak verilirse mesaja "Uygulamayı indirin" satırı ve davet penceresine QR eklenir; boşsa ikisi de çıkmaz.
 
 ## İşgal edilmiş numara
 

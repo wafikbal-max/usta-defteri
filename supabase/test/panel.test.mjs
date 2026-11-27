@@ -210,4 +210,11 @@ o.sonuc('üye gün sonu geçmişine doğrudan yazamaz',
   o.sonuc('bekleyen kayıtta kayit_onay_bekliyor', hata(await uret(U.sahipA), 'kayit_onay_bekliyor'));
 }
 
+// ---------- Codex incelemesi: iç yardımcılar istemciye kapalı (izinler.sql son çalışınca) ----------
+for (const imza of ['musteri_ayrinti_yaz(uuid,jsonb)', 'arac_ayrinti_yaz(uuid,jsonb)', 'musteri_uygulama_durumu(uuid,uuid)',
+  'calisan_davet_eslesen(text,text)', 'calisan_davet_kod_ozeti(uuid,text)']) {
+  const r = await o.q(`select has_function_privilege('authenticated', $1::regprocedure, 'execute') as e`, [imza]);
+  o.sonuc(`authenticated ${imza} çağıramaz`, r[0].e === false);
+}
+
 o.bitir();

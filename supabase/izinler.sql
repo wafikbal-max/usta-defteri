@@ -64,3 +64,7 @@ revoke execute on function calisan_davet_kontrol(text, text) from authenticated;
 revoke execute on function calisan_davet_kullan(text, text, uuid) from authenticated;
 revoke execute on function calisan_davet_eslesen(text, text) from authenticated;
 revoke execute on function calisan_davet_kod_ozeti(uuid, text) from authenticated;
+-- Plan 3 iç yardımcıları: üyelik kontrolü yapmaz, yalnız musteri_olustur / musteri_guncelle / arac_* / musteri_ozetleri içinden
+revoke execute on function musteri_ayrinti_yaz(uuid, jsonb) from authenticated;
+revoke execute on function arac_ayrinti_yaz(uuid, jsonb) from authenticated;
+revoke execute on function musteri_uygulama_durumu(uuid, uuid) from authenticated;

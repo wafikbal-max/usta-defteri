@@ -18,13 +18,15 @@ const ACIK_SORGU = { status: 'acik' as const, limit: 200, offset: 0 };
 export function BugunSayfasi() {
   const { kasaGorur } = useYetki();
   const { data: acik, loading } = useQuery(() => repo.listWorkOrders(ACIK_SORGU), []);
+  // Sayaçlar ayrı sayaç sorgusundan: 200'den fazla açık iş emrinde de doğru
+  const { data: sayi } = useQuery(() => repo.countOpenWorkOrders(), []);
   const ozet = bugunOzeti(acik ?? [], new Date());
 
   const sayaclar = [
-    { etiket: 'Onay bekliyor', sayi: ozet.onayBekleyen.length, renk: s.sayacAmber },
-    { etiket: 'Hazır', sayi: ozet.hazir.length, renk: s.sayacYesil },
-    { etiket: 'Serviste', sayi: ozet.serviste.length, renk: s.sayacMavi },
-    { etiket: 'Kabul', sayi: ozet.kabul.length, renk: '' },
+    { etiket: 'Onay bekliyor', sayi: sayi?.onay_bekliyor ?? ozet.onayBekleyen.length, renk: s.sayacAmber },
+    { etiket: 'Hazır', sayi: sayi?.hazir ?? ozet.hazir.length, renk: s.sayacYesil },
+    { etiket: 'Serviste', sayi: sayi?.serviste ?? ozet.serviste.length, renk: s.sayacMavi },
+    { etiket: 'Kabul', sayi: sayi?.kabul ?? ozet.kabul.length, renk: '' },
   ];
 
   return (

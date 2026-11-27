@@ -99,7 +99,7 @@ function OturumKapisi() {
 function Kabuk() {
   const genis = useGenisEkran();
   const onayBekleyen = useOnayBekleyen();
-  return genis ? <PanelKabugu rozetler={{ '/is-emirleri': onayBekleyen }} /> : <AppShell />;
+  return genis ? <PanelKabugu rozetler={{ '/is-emirleri': onayBekleyen }} /> : <AppShell onayBekleyen={onayBekleyen} />;
 }
 
 /** Aynı yolda geniş ekranda panel sayfası, dar ekranda telefon ekranı */
@@ -114,16 +114,12 @@ function useOnayBekleyen(): number {
 }
 
 /** Usta ekranlarının ortak kabuğu: ortalanmış telefon kolonu + alt sekme çubuğu */
-function AppShell() {
+function AppShell({ onayBekleyen }: { onayBekleyen: number }) {
   return (
     <div className={s.app}>
       <Outlet />
-      <Tabs />
+      {/* Sekme çubuğu: İş Emirleri sekmesinde onay bekleyen sayısı (Kabuk'taki tek sorgudan) */}
+      <TabBar badges={{ '/is-emirleri': onayBekleyen }} />
     </div>
   );
-}
-
-/** Sekme çubuğu: İş Emirleri sekmesinde onay bekleyen sayısını rozet olarak gösterir */
-function Tabs() {
-  return <TabBar badges={{ '/is-emirleri': useOnayBekleyen() }} />;
 }

@@ -160,18 +160,17 @@ export function WorkOrderDetailScreen() {
             </span>
           </div>
         </div>
+        {kasaGorur &&
+          items
+            .filter((i) => i.source === 'disaridan' && i.purchasePrice === undefined)
+            .map((i) => (
+              <Button key={`maliyet-${i.id}`} variant="ghost" small onClick={() => setMaliyetKalemi(i)}>
+                Alış fiyatını gir: {i.description}
+              </Button>
+            ))}
         {wo.complaint && (
           <>
-            {kasaGorur &&
-            items
-              .filter((i) => i.source === 'disaridan' && i.purchasePrice === undefined)
-              .map((i) => (
-                <Button key={`maliyet-${i.id}`} variant="ghost" small onClick={() => setMaliyetKalemi(i)}>
-                  Alış fiyatını gir: {i.description}
-                </Button>
-              ))}
-
-          <div className={s.divider} />
+            <div className={s.divider} />
             <div className={s.small}>Şikayet</div>
             <div>{wo.complaint}</div>
           </>
