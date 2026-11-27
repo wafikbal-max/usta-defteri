@@ -355,3 +355,53 @@
   width: 100%;
   height: auto;
 }
+
+/* Bugün: sayaç kartları ve iki sütun (kasa yetkisi varsa) */
+.sayaclar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sayac {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 600;
+}
+.sayacSayi {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.sayacAmber {
+  background: var(--amber-soft);
+}
+.sayacAmber .sayacSayi {
+  color: var(--amber);
+}
+.sayacYesil {
+  background: var(--green-soft);
+}
+.sayacYesil .sayacSayi {
+  color: var(--green);
+}
+.sayacMavi {
+  background: var(--blue-soft);
+}
+.sayacMavi .sayacSayi {
+  color: var(--blue);
+}
+.bugunIzgara {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}

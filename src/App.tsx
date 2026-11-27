@@ -27,6 +27,7 @@ import { AraclarSayfasi } from './panel/AraclarSayfasi';
 import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
 import { DavetDugmesi } from './panel/DavetSheet';
 import { PanelKabugu } from './panel/PanelKabugu';
+import { BugunSayfasi } from './panel/BugunSayfasi';
 import { onayBekleyenSayisi } from './domain/isEmriSayilari';
 import type { ReactNode } from 'react';
 import { FeedbackProvider } from './ui/feedback';
@@ -50,7 +51,7 @@ export function App() {
 
           {/* Usta uygulaması: geniş ekranda panel (sol menü), dar ekranda alt sekme çubuklu kabuk */}
           <Route element={<Kabuk />}>
-            <Route path="/" element={<VehiclesScreen />} />
+            <Route path="/" element={<GenisDar genis={<BugunSayfasi />} dar={<VehiclesScreen />} />} />
             <Route path="/arac/:id" element={<VehicleDetailScreen />} />
             <Route path="/is-emirleri" element={<GenisDar genis={<IsEmirleriSayfasi />} dar={<WorkOrdersScreen />} />} />
             <Route path="/is-emri/:id" element={<WorkOrderDetailScreen />} />
