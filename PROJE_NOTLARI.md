@@ -40,11 +40,15 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 ## Canlı ortam
 
 - **Supabase:** yeni ayrı hesap, proje `usta-defteri`, bölge eu-central-1 (Frankfurt), ücretsiz plan. Proje kimliği: `waibcuudgmjtzetdvvcu`.
-  26.11.2026: dört SQL dosyası (sema, guvenlik, islemler, izinler) çalıştırıldı. Kontrol: 35 tablo, hepsinde RLS açık, 69 politika;
-  girişsiz rol (anon) hiçbir tabloya erişemiyor, yalnız `takip_goruntule` fonksiyonunu çağırabiliyor. Henüz dükkân/kullanıcı yok.
+  27.11.2026 (Plan 2 canlıya): altı SQL dosyası sırayla çalıştırıldı. Kontrol: 36 tablo, hepsinde RLS açık, 151 fonksiyon;
+  anon yalnız `takip_goruntule` ve `takip_teklif_karari`'yı çağırabiliyor, hiçbir tabloya erişemiyor.
+  Herkese açık kayıt kapalı. `davet-kullan` Edge Function yüklendi (JWT doğrulaması kapalı; yeni SECRET/PUBLISHABLE_KEYS okur).
+  İlk dükkân açıldı: "Ömer Usta Oto Servis" (kod OMERUS), sahibi panelden eklenen usta hesabı. Telefon henüz girilmedi.
+  Uygulama `.env.local` ile canlıya bağlı (dosya git dışında).
 
 ## Sıradaki iş
 
-1. **Plan 2** (giriş + `createSupabaseRepo` + Manrope): Supabase projesi kuruldu (bkz. Canlı ortam). Plan 2'de zorunlu: davet kodu için telefon başına deneme
-   sınırı (Edge Function); teslim + borç + tahsilat tek atomik işlemde; iş emri no sunucuda (`sonraki_is_emri_no`); realtime
-   abonelikleri dükkâna göre filtreli.
+1. **Plan 2 uçtan uca deneme** (kullanıcıyla): usta girişi → araç → iş emri → kalem → teklif → teslim + ödeme → kasa;
+   takip linki girişsiz; test müşterisine davet → müşteri girişi; 6 yanlış denemede "Çok fazla deneme". Test kayıtları sonra silinir.
+2. Sonra **Plan 3** (web paneli). Plan 3'e bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
+   onay rozeti için sayaç sorgusu/sayfalama, gün sonu yeniden kapatmada iz.
