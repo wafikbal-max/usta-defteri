@@ -54,9 +54,12 @@ Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Te
 
 1. Küçük düzeltmeler: canlı modda "Örnek verileri yükle" düğmesi gizlenmeli (basınca hata veriyor); iş emri ekranındaki
    "Şimdilik veriler bu cihazda…" takip metni canlıda yanlış.
-2. **Plan 3** (web paneli) — plan: `docs/superpowers/plans/2026-11-27-plan-3-web-paneli.md`. 27.11.2026: Görev 1–7 bitti
-   (panel kabuğu, sayfalı iş emri/müşteri/araç listeleri, detaylı kayıt, zaman çizelgesi, kasa yetkisiz parça, gün sonu izi),
-   **commit'siz** main çalışma ağacında; ilerleme defteri `.superpowers/sdd/2026-11-27-plan-3-web-paneli/progress.md`.
-   Sıradaki: Görev 8 (çalışan daveti SQL + `calisan-katil` Edge Function). Canlı SQL henüz çalıştırılmadı (Görev 12). Bırakılanlar: kasa yetkisiz çalışana parçacı bakiyesi gizlenmeli, dükkân değiştirme ekranı,
-   onay rozeti için sayaç sorgusu/sayfalama, gün sonu yeniden kapatmada iz.
+2. **Plan 3** (web paneli) — plan: `docs/superpowers/plans/2026-11-27-plan-3-web-paneli.md`. Görev 1–11 bitti, yerel dal
+   `plan-3-web-paneli` (son commit 85fc466, push yok). Codex incelemesi yapıldı, bulgular düzeltildi.
+   **Canlıda (02.12.2026):** yedi SQL dosyası çalıştırıldı (izin kontrolü doğru), `calisan-katil` Edge Function yayında (Verify JWT kapalı).
+   **Kalan (Codex yapabilir):** kullanıcı uçtan uca denemeyi yapar (müşteri daveti, çalışan daveti, `/calisan-katil` ile katılma,
+   çalışanı çıkarma); sorun çıkarsa düzelt + test. Sonra `Kararlar`'a ekle: çalışan e-posta + davet kodu + Edge Function ile katılır,
+   şifresi davetle yenilenmez; alış fiyatını sonradan kasa yetkilisi girer; gün sonu yeniden kapatılınca eski kapanış geçmişe yazılır.
+   Ertelenen: panel listesi yenilenince 200'den fazla yüklenmiş satır düşüyor (`src/panel/useSayfali.ts`).
+   Kullanıcı onaylarsa dal `main`'e birleştirilir. Ardından **Plan 4** (talep, mesaj, randevu) — planı Claude yazar.
 3. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
