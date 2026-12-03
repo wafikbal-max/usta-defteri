@@ -28,7 +28,23 @@ describe('bugunOzeti', () => {
 
   it('teslim edilenler sayılmaz; boş girdi boş döner', () => {
     const o = bugunOzeti([is('t', 'teslim', gunOnce(10))], SIMDI);
-    expect(Object.values(o).every((g) => g.length === 0)).toBe(true);
-    expect(Object.values(bugunOzeti([], SIMDI)).every((g) => g.length === 0)).toBe(true);
+    const listeler = (x: ReturnType<typeof bugunOzeti>) => [x.onayBekleyen, x.hazir, x.serviste, x.kabul, x.uzunSuredir, x.bugununRandevulari];
+    expect(listeler(o).every((g) => g.length === 0)).toBe(true);
+    expect(listeler(bugunOzeti([], SIMDI)).every((g) => g.length === 0)).toBe(true);
+  });
+
+  it('ek yokken talep/randevu alanları boş (demo)', () => {
+    const o = bugunOzeti([], SIMDI);
+    expect([o.yeniTalepler, o.okunmamisTalepler, o.bekleyenRandevuIstekleri, o.bugununRandevulari]).toEqual([0, 0, 0, []]);
+  });
+
+  it('bugünün randevuları yalnız bugünü içerir, sabah önce', () => {
+    const r = (id: string, gun: string, aralik: 'sabah' | 'ogle') => ({ id, gun, aralik, plaka: '42TST042', musteriAdi: 'Deneme' });
+    const o = bugunOzeti([], SIMDI, {
+      talep: { yeni: 2, okunmamis: 1 },
+      randevu: { bekleyenIstek: 3, liste: [r('o', '2026-11-27', 'ogle'), r('y', '2026-11-28', 'sabah'), r('s', '2026-11-27', 'sabah')] },
+    });
+    expect(o.bugununRandevulari.map((x) => x.id)).toEqual(['s', 'o']);
+    expect([o.yeniTalepler, o.okunmamisTalepler, o.bekleyenRandevuIstekleri]).toEqual([2, 1, 3]);
   });
 });

@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { IsAltSekmeleri } from '../../panel/IsAltSekmeleri';
 import { repo, type WorkOrderSummary } from '../../data/repo';
 import type { WorkOrderStatus } from '../../domain/types';
 import { STATUS_LABELS } from '../../domain/workOrder';
@@ -16,13 +17,14 @@ export function WorkOrdersScreen() {
   const navigate = useNavigate();
   const { data, loading } = useQuery(() => repo.listOpenWorkOrders(), []);
 
-  if (loading && !data) return <Screen title="İş Emirleri"><Loading /></Screen>;
+  if (loading && !data) return <Screen title="İş Emirleri"><IsAltSekmeleri /><Loading /></Screen>;
   const list = data ?? [];
   const waiting = list.filter((o) => o.workOrder.status === 'onay_bekliyor').length;
   const ready = list.filter((o) => o.workOrder.status === 'hazir').length;
 
   return (
     <Screen title="İş Emirleri" subtitle={`${list.length} açık iş`}>
+      <IsAltSekmeleri />
       <div className={s.actions}>
         <div className={`${s.stat} ${waiting ? s.statAmber : s.statNeutral}`}>
           <span className={s.statLabel}>Onay bekleyen</span>

@@ -31,6 +31,10 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 - **27.11.2026** — Gün sonu, kapalı günü yeniden kapatınca üzerine yazar (Dexie ile aynı).
 - **27.11.2026** — İşgal edilmiş numara kabul edilir: platform yöneticisi kimliği doğrular, ilgili `m<telefon>@musteri…` kullanıcısını siler, dükkân yeni davet üretir (`supabase/KURULUM.md`). Supabase'de herkese açık kayıt (**Allow new users to sign up**) **kapalı**.
 - **27.11.2026** — İş emrinin durumu, numarası, müşterisi, aracı ve tarihleri doğrudan tablo yazımıyla değişmez (`is_emri_korunan_alanlar`); kalem başka iş emrine taşınamaz. Müşteri uygulamasının teklif kararı usta/link ile aynı kalem bazlı yolda (`teklif_kalem_karari_uygula`).
+- **03.12.2026** — Usta telefonla gelen talep ve randevuyu kendisi kaydeder (`kaynak='dukkan'`; randevu doğrudan onaylı).
+- **03.12.2026** — Talepte geçerli cevap **en son** cevaptır; eski cevap kabul edilemez (`cevap_eskidi`). Kabul edilen net fiyat iş emrine KDV hariç onaylı işçilik kalemi olarak geçer.
+- **03.12.2026** — Talep/randevu yalnız bulutta (`TalepRepo`); demo modunda menü, ekran ve Bugün kartları gizli.
+- **03.12.2026** — Talep fotoğraf/videosu özel `talep-medya` kovasında (yol `<dükkân>/<talep>/…`, en çok 4 foto + 1 video ≤30 sn, foto 1600 px JPEG), imzalı adres 1 saat. Sahip ayarlarda kullanılan alanı görür (%80'de uyarı).
 
 ## Açık sorular
 
@@ -62,4 +66,11 @@ Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Te
    şifresi davetle yenilenmez; alış fiyatını sonradan kasa yetkilisi girer; gün sonu yeniden kapatılınca eski kapanış geçmişe yazılır.
    Ertelenen: panel listesi yenilenince 200'den fazla yüklenmiş satır düşüyor (`src/panel/useSayfali.ts`).
    Kullanıcı onaylarsa dal `main`'e birleştirilir. Ardından **Plan 4** (talep, mesaj, randevu) — planı Claude yazar.
-3. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
+3. **Plan 4** (talep, mesaj, randevu) — plan: `docs/superpowers/plans/2026-12-03-plan-4-talep-randevu.md`. Görev 1–7 yazıldı ve
+   testleri geçiyor; dal `plan-4-talep-randevu` (Plan 3 dalından), **commit yok**. Codex incelemesi yapıldı (03.12.2026), 7 bulgu
+   düzeltildi. **Canlıya alma:** SQL Editor'de bu sırayla çalıştır (hepsi tekrar çalıştırılabilir): `sema.sql` (talepler'e yeni
+   sütunlar), `islemler.sql`, `panel.sql`, `talep.sql`, `medya.sql`, en son `izinler.sql` (yeni iç fonksiyonlar kapatılır).
+   Sonra panelde uçtan uca deneme:
+   telefonla talep, cevap, mesaj, randevu, geldi → iş emri, randevu ayarları. Ekranlar tarayıcıda canlı veriyle henüz görülmedi.
+4. **Ruhsat okuma** — plan: `docs/superpowers/plans/2026-12-03-plan-ruhsat-okuma.md`; kullanıcıdan 2–3 karartılmış ruhsat fotoğrafı bekleniyor.
+5. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.

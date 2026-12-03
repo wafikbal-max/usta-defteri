@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zamanCizelgesiKur, type ZamanHam } from '../src/domain/zamanCizelgesi';
 
-const bos: ZamanHam = { workOrders: [], statusHistory: [], approvals: [], ledger: [], messages: [], ownerships: [], invites: [] };
+const bos: ZamanHam = { workOrders: [], statusHistory: [], approvals: [], ledger: [], messages: [], ownerships: [], invites: [], requests: [], requestAnswers: [], appointments: [] };
 const t = (s: string) => `2026-11-${s}T10:00:00.000Z`;
 const wo = { id: 'w1', no: '2026-0001', createdAt: t('01'), vehicleId: 'v1' } as never;
 const log = (status: string, changedAt: string) => ({ id: status, workOrderId: 'w1', status, changedAt }) as never;
@@ -50,5 +50,21 @@ describe('zamanCizelgesiKur', () => {
       ['teklif_karari', 'Teklif reddedildi'],
     ]);
     expect(r[0].ayrinti).toBe('Aracınız hazır, teslim alabilirsiniz.');
+  });
+
+  it('talep, cevap, kabul ve randevu olayları; aynı anda olanlarda talep önce', () => {
+    const r = zamanCizelgesiKur({
+      ...bos,
+      requests: [{ id: 'r1', createdAt: t('10'), tur: 'ariza', aciklama: 'Frenden ses', durum: 'randevu_alindi', kaynak: 'dukkan' }],
+      requestAnswers: [{ requestId: 'r1', createdAt: t('11'), tur: 'net', ozet: '4.500 ₺ (KDV dahil)', acceptedAt: t('12') }],
+      appointments: [{ id: 'a1', createdAt: t('10'), gun: '2026-11-20', aralik: 'sabah', durum: 'onaylandi' }],
+    });
+    expect(r.map((o) => [o.tur, o.baslik])).toEqual([
+      ['cevap_kabul', 'Müşteri fiyatı kabul etti'],
+      ['talep_cevabi', 'Dükkân cevap verdi — 4.500 ₺ (KDV dahil)'],
+      ['talep', 'Talep açıldı (telefonla)'],
+      ['randevu', 'Randevu: 20 Kasım Cuma sabah — Onaylandı'],
+    ]);
+    expect(r[2].ayrinti).toBe('Frenden ses');
   });
 });

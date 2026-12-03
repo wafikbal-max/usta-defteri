@@ -18,8 +18,11 @@ export function useYetki(): Yetki {
 
 export type MenuOgesi = { yol: string; etiket: string; ikon: string; esles: string[] };
 
-const MENU: (MenuOgesi & { kasa?: true; sahip?: true })[] = [
+/** kasa: kasa yetkisi ister · sahip: yalnız sahip (demoda yok) · bulut: talep/randevu, demoda yok */
+const MENU: (MenuOgesi & { kasa?: true; sahip?: true; bulut?: true })[] = [
   { yol: '/', etiket: 'Bugün', ikon: 'bugun', esles: ['/'] },
+  { yol: '/talepler', etiket: 'Talepler', ikon: 'talep', esles: ['/talepler', '/talep'], bulut: true },
+  { yol: '/randevular', etiket: 'Randevular', ikon: 'randevu', esles: ['/randevular'], bulut: true },
   { yol: '/is-emirleri', etiket: 'İş emirleri', ikon: 'is', esles: ['/is-emirleri', '/is-emri'] },
   { yol: '/musteriler', etiket: 'Müşteriler', ikon: 'musteri', esles: ['/musteriler', '/musteri'] },
   { yol: '/araclar', etiket: 'Araçlar', ikon: 'arac', esles: ['/araclar', '/arac'] },
@@ -32,7 +35,7 @@ const MENU: (MenuOgesi & { kasa?: true; sahip?: true })[] = [
 ];
 
 export function panelMenusu(y: Yetki): MenuOgesi[] {
-  return MENU.filter((o) => (!o.kasa || y.kasaGorur) && (!o.sahip || (y.rol === 'sahip' && !y.demo))).map(
+  return MENU.filter((o) => (!o.kasa || y.kasaGorur) && (!o.sahip || (y.rol === 'sahip' && !y.demo)) && (!o.bulut || !y.demo)).map(
     ({ yol, etiket, ikon, esles }) => ({ yol, etiket, ikon, esles }),
   );
 }

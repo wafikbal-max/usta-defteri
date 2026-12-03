@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { hesapRepo, repo, type ShopPatch } from '../../data/repo';
+import { hesapRepo, repo, talepRepo, type ShopPatch } from '../../data/repo';
+import { MEDYA_ALANI_MB, medyaAlaniOzeti } from '../../domain/talep';
 import { SAMPLE_TEMPLATE_VARS } from '../../data/defaultTemplates';
 import type { MessageTemplate } from '../../domain/types';
 import { useQuery } from '../../hooks/useQuery';
@@ -101,6 +102,14 @@ export function SettingsScreen() {
             <Button block onClick={() => navigate('/ayarlar/calisanlar')}>
               Çalışanlar
             </Button>
+          )}
+          {oturum.tur === 'usta' && oturum.uyelik.rol === 'sahip' && talepRepo && (
+            <>
+              <Button block onClick={() => navigate('/ayarlar/randevu')}>
+                Randevu ayarları
+              </Button>
+              <MedyaAlani />
+            </>
           )}
           <Button block onClick={() => void run(() => oturum.cikis())}>
             Çıkış yap
@@ -239,5 +248,18 @@ function TemplateSheet({ template, onClose }: { template: MessageTemplate | null
         <div className={s.preview}>{fillTemplate(body, vars)}</div>
       </div>
     </BottomSheet>
+  );
+}
+
+/** Talep fotoğraf/videolarının kapladığı yer (yalnız sahip; ücretsiz kota 1 GB) */
+function MedyaAlani() {
+  const { data } = useQuery(() => talepRepo!.medyaKullanimi(), []);
+  if (!data) return null;
+  const o = medyaAlaniOzeti(data.bayt);
+  return (
+    <div className={o.uyari ? s.medyaUyari : s.small}>
+      Fotoğraf/video alanı: {o.mb} / {MEDYA_ALANI_MB} MB
+      {o.uyari && ' — dolmak üzere'}
+    </div>
   );
 }

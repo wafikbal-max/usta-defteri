@@ -1,8 +1,10 @@
 /**
  * Müşteri zaman çizelgesi: iş emirleri, durumlar, teklif kararları, cari, mesajlar, araç dönemleri ve davetler tek akışta.
- * Plan 4/6 bu akışa talep, randevu, acil çağrı ve kampanya olaylarını ekler.
+ * Talep, cevap, kabul ve randevu olayları da bu akışta; Plan 6 acil çağrı ve kampanyayı ekler.
  */
 import type { ApprovalRecord, ID, Kurus, LedgerEntry, MessageLog, PaymentMethod, WorkOrder, WorkOrderStatusLog } from './types';
+import { formatDayKey } from '../lib/date';
+import { ARALIK_ETIKETLERI, RANDEVU_DURUM_ETIKETLERI, type Aralik, type RandevuDurumu, type TalepDurumu, type TalepTuru } from './talep';
 import { STATUS_LABELS } from './workOrder';
 
 export interface ZamanHam {
@@ -13,6 +15,11 @@ export interface ZamanHam {
   messages: MessageLog[];
   ownerships: { vehicleId: ID; plate: string; from: string; to: string | null }[];
   invites: { createdAt: string; usedAt: string | null }[];
+  /** Talepler (yalnız bulut; mesaj metinleri hiç gelmez) */
+  requests: { id: ID; createdAt: string; tur: TalepTuru; aciklama: string; durum: TalepDurumu; kaynak: 'musteri' | 'dukkan' }[];
+  /** ozet: cevapOzeti metni (veri katmanı hazırlar) */
+  requestAnswers: { requestId: ID; createdAt: string; tur: string; ozet: string; acceptedAt: string | null }[];
+  appointments: { id: ID; createdAt: string; gun: string; aralik: Aralik; durum: RandevuDurumu }[];
 }
 
 /** Sıra aynı zamanlı olayların sabit dizilişidir */
@@ -22,6 +29,10 @@ const TURLER = [
   'teklif_karari',
   'borc',
   'odeme',
+  'talep',
+  'talep_cevabi',
+  'cevap_kabul',
+  'randevu',
   'mesaj',
   'arac_eklendi',
   'arac_devredildi',
@@ -65,6 +76,18 @@ export function zamanCizelgesiKur(h: ZamanHam): ZamanOlayi[] {
         ? { tur: 'borc', tarih: l.date, baslik: 'Borç yazıldı', tutar: l.amount, workOrderId: l.workOrderId, ayrinti: l.workOrderId ? noOf.get(l.workOrderId) : undefined }
         : { tur: 'odeme', tarih: l.date, baslik: `Ödeme alındı${l.method ? ` (${YONTEM[l.method]})` : ''}`, tutar: l.amount, workOrderId: l.workOrderId },
     );
+  for (const r of h.requests)
+    o.push({ tur: 'talep', tarih: r.createdAt, baslik: `Talep açıldı${r.kaynak === 'dukkan' ? ' (telefonla)' : ''}`, ayrinti: r.aciklama });
+  for (const c of h.requestAnswers) {
+    o.push({ tur: 'talep_cevabi', tarih: c.createdAt, baslik: `Dükkân cevap verdi — ${c.ozet}` });
+    if (c.acceptedAt) o.push({ tur: 'cevap_kabul', tarih: c.acceptedAt, baslik: 'Müşteri fiyatı kabul etti' });
+  }
+  for (const a of h.appointments)
+    o.push({
+      tur: 'randevu',
+      tarih: a.createdAt,
+      baslik: `Randevu: ${formatDayKey(a.gun)} ${ARALIK_ETIKETLERI[a.aralik].toLocaleLowerCase('tr-TR')} — ${RANDEVU_DURUM_ETIKETLERI[a.durum]}`,
+    });
   for (const m of h.messages)
     o.push({ tur: 'mesaj', tarih: m.createdAt, baslik: 'WhatsApp mesajı gönderildi', ayrinti: m.text, workOrderId: m.workOrderId });
   for (const s of h.ownerships) {

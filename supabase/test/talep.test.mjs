@@ -58,9 +58,9 @@ o.sonuc('m2, m1\'in talebini göremez', engellendi(await o.olarak(U.m2, 'select 
 
 // Medya sınırı
 for (let i = 1; i <= 4; i++) await o.olarak(U.m1, `select talep_medya_ekle($1, 'foto', $2)`, [T, `${D.A}/${T}/f${i}.jpg`]);
-o.sonuc('5. foto → medya_siniri', hata(await o.olarak(U.m1, `select talep_medya_ekle($1, 'foto', 'x.jpg')`, [T]), 'medya_siniri'));
-await o.olarak(U.m1, `select talep_medya_ekle($1, 'video', 'v1.mp4')`, [T]);
-o.sonuc('2. video → medya_siniri', hata(await o.olarak(U.m1, `select talep_medya_ekle($1, 'video', 'v2.mp4')`, [T]), 'medya_siniri'));
+o.sonuc('5. foto → medya_siniri', hata(await o.olarak(U.m1, `select talep_medya_ekle($1, 'foto', $2)`, [T, `${D.A}/${T}/x.jpg`]), 'medya_siniri'));
+await o.olarak(U.m1, `select talep_medya_ekle($1, 'video', $2)`, [T, `${D.A}/${T}/v1.mp4`]);
+o.sonuc('2. video → medya_siniri', hata(await o.olarak(U.m1, `select talep_medya_ekle($1, 'video', $2)`, [T, `${D.A}/${T}/v2.mp4`]), 'medya_siniri'));
 o.sonuc('çalışan medya kayıtlarını görür', (await o.olarak(U.calisanA, 'select id from talep_medyalari')).rows?.length === 5);
 
 // İptal ve birleştirmede taşınma
@@ -71,5 +71,15 @@ const bekMusteri = (await o.q(`select id from musteriler where hesap_id = $1`, [
 await o.olarak(U.calisanA, 'select kaydi_onayla($1, $2)', [bekMusteri, M.m2A]);
 const tasindi = await o.q(`select musteri_id from talepler where aciklama = 'Klima çalışmıyor'`);
 o.sonuc('birleştirmede bekleyenin talepleri mevcut kayda taşınır', tasindi[0]?.musteri_id === M.m2A, JSON.stringify(tasindi));
+
+// Müşteri detayı: zaman çizelgesi için talep, cevap ve randevu dizileri (mesaj metni dönmez)
+await o.q(`insert into randevular (dukkan_id, musteri_id, arac_id, talep_id, gun, aralik, durum) values ($1, $2, $3, $4, current_date + 1, 'sabah', 'onaylandi')`, [D.A, M.m1A, A.arac1, T]);
+const md = await o.olarak(U.calisanA, 'select musteri_detay($1) as d', [M.m1A]);
+const mdj = md.rows?.[0]?.d;
+o.sonuc('musteri_detay talepleri döner', mdj?.requests?.some((r) => r.id === T && r.tur === 'ariza' && r.aciklama === 'Frenden ses geliyor' && r.kaynak === 'musteri'), JSON.stringify(mdj?.requests ?? md.hata));
+o.sonuc('musteri_detay cevapları döner (tutar ve kabul tarihiyle)', mdj?.requestAnswers?.length >= 2 && mdj.requestAnswers.some((c) => c.tur === 'net' && c.tutar === 240000 && c.acceptedAt), JSON.stringify(mdj?.requestAnswers));
+o.sonuc('musteri_detay randevuları döner', mdj?.appointments?.length === 1 && mdj.appointments[0].aralik === 'sabah' && mdj.appointments[0].durum === 'onaylandi', JSON.stringify(mdj?.appointments));
+o.sonuc('musteri_detay talep mesaj metni döndürmez', !!mdj && !JSON.stringify(mdj).includes('"metin"') && !JSON.stringify(mdj).includes('sabah bekleriz'));
+o.sonuc('B üyesi musteri_detay çağıramaz', hata(await o.olarak(U.sahipB, 'select musteri_detay($1)', [M.m1A]), 'yetki_yok'));
 
 o.bitir();

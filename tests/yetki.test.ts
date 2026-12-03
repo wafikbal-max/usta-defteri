@@ -27,12 +27,23 @@ describe('panelMenusu', () => {
     expect(m).toContain('Kasa');
     expect(m).not.toContain('Çalışanlar');
   });
+  it('demo: Talepler ve Randevular yok', () => {
+    const m = panelMenusu({ rol: 'sahip', kasaGorur: true, demo: true }).map((o) => o.etiket);
+    expect(m).not.toContain('Talepler');
+    expect(m).not.toContain('Randevular');
+  });
+  it('talep menüsü /talep/:id sayfasında da seçili sayılır', () => {
+    const t = panelMenusu(calisan).find((o) => o.yol === '/talepler');
+    expect(t?.esles).toEqual(['/talepler', '/talep']);
+  });
   it('demo sahip: Çalışanlar yok', () => {
     expect(panelMenusu({ rol: 'sahip', kasaGorur: true, demo: true }).map((o) => o.etiket)).not.toContain('Çalışanlar');
   });
-  it('sahip: on öğe, verilen sırada', () => {
+  it('sahip: on iki öğe, verilen sırada (Talepler 2., Randevular 3.)', () => {
     expect(panelMenusu({ rol: 'sahip', kasaGorur: true, demo: false }).map((o) => [o.etiket, o.yol])).toEqual([
       ['Bugün', '/'],
+      ['Talepler', '/talepler'],
+      ['Randevular', '/randevular'],
       ['İş emirleri', '/is-emirleri'],
       ['Müşteriler', '/musteriler'],
       ['Araçlar', '/araclar'],

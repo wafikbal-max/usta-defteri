@@ -1,6 +1,6 @@
 # Veritabanı kurulumu
 
-Usta Defteri'nin Supabase veritabanı yedi SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **yedisini sırayla** yeniden çalıştırmak güvenlidir.
+Usta Defteri'nin Supabase veritabanı dokuz SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
 
 ## Supabase SQL Editor'de sıra
 
@@ -10,11 +10,13 @@ Usta Defteri'nin Supabase veritabanı yedi SQL dosyasından oluşur. Hepsi tekra
 4. `uygulama.sql` — uygulamanın kullandığı okuma/yazma fonksiyonları
 5. `giris.sql` — giriş: üyeliklerim, davet kontrolü, oturum kapatma
 6. `panel.sql` — web paneli: sayfalı listeler, sayaçlar, müşteri detayı, çalışanlar, davetler
-7. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
+7. `talep.sql` — talepler ve randevular (panel listesi, usta adına talep/randevu, talepten iş emri, randevu ayarları)
+8. `medya.sql` — talep fotoğraf/videoları: `talep-medya` Storage bucket'ı (özel, 25 MB) ve klasör erişim kuralları
+9. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 
-**Güncellemede de yedisi sırayla çalıştırılır** (yalnız değişen dosya değil). Örneğin `izinler.sql`, `islemler.sql`'deki
+**Güncellemede de hepsi sırayla çalıştırılır** (yalnız değişen dosya değil). Örneğin `izinler.sql`, `islemler.sql`'deki
 yeni fonksiyonları kısıtlar; `islemler.sql` çalışmadan yalnız `uygulama.sql`, `giris.sql`, `izinler.sql` çalıştırılırsa
 `izinler.sql` hata verip geri alınır. Sunucu-içi yardımcı fonksiyonlar tanımlandıkları dosyada hemen kapatılır; arada
 geçen sürede de istemciye açık kalmazlar.

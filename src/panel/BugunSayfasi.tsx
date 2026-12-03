@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { repo, type WorkOrderSummary } from '../data/repo';
-import { bugunOzeti } from '../domain/bugun';
+import { repo, talepRepo, type WorkOrderSummary } from '../data/repo';
+import { bugunOzeti, type BugunEk } from '../domain/bugun';
+import { ARALIK_ETIKETLERI } from '../domain/talep';
 import { useYetki } from '../giris/yetki';
 import { buildTemplateVars, useWhatsApp } from '../hooks/useWhatsApp';
 import { useQuery } from '../hooks/useQuery';
@@ -10,6 +11,7 @@ import { Button, WhatsAppIcon } from '../ui/Button';
 import { Card, Loading, Screen, Section } from '../ui/Layout';
 import { Plate } from '../ui/Plate';
 import s from './panel.module.css';
+import { useRozetler } from './rozetler';
 
 /** Açık iş emirleri tek sorguyla (teslim dışı; sayfa boyu üst sınırı) */
 const ACIK_SORGU = { status: 'acik' as const, limit: 200, offset: 0 };
@@ -20,7 +22,9 @@ export function BugunSayfasi() {
   const { data: acik, loading } = useQuery(() => repo.listWorkOrders(ACIK_SORGU), []);
   // Sayaçlar ayrı sayaç sorgusundan: 200'den fazla açık iş emrinde de doğru
   const { data: sayi } = useQuery(() => repo.countOpenWorkOrders(), []);
-  const ozet = bugunOzeti(acik ?? [], new Date());
+  const ek = useTalepRandevuEki();
+  const ozet = bugunOzeti(acik ?? [], new Date(), ek);
+  const navigate = useNavigate();
 
   const sayaclar = [
     { etiket: 'Onay bekliyor', sayi: sayi?.onay_bekliyor ?? ozet.onayBekleyen.length, renk: s.sayacAmber },
@@ -39,6 +43,39 @@ export function BugunSayfasi() {
           </div>
         ))}
       </div>
+
+      {ek && (
+        <div className={s.sayaclar}>
+          <button type="button" className={`${s.sayac} ${s.sayacDugme} ${ozet.yeniTalepler + ozet.okunmamisTalepler ? s.sayacAmber : ''}`} onClick={() => navigate('/talepler')}>
+            <span className={`num ${s.sayacSayi}`}>{ozet.yeniTalepler}</span>
+            <span>Yeni talepler{ozet.okunmamisTalepler > 0 && ` · ${ozet.okunmamisTalepler} okunmamış`}</span>
+          </button>
+          <button type="button" className={`${s.sayac} ${s.sayacDugme} ${ozet.bugununRandevulari.length ? s.sayacMavi : ''}`} onClick={() => navigate('/randevular')}>
+            <span className={`num ${s.sayacSayi}`}>{ozet.bugununRandevulari.length}</span>
+            <span>
+              Bugünün randevuları
+              {ozet.bekleyenRandevuIstekleri > 0 && ` · ${ozet.bekleyenRandevuIstekleri} istek bekliyor`}
+            </span>
+          </button>
+        </div>
+      )}
+      {ozet.bugununRandevulari.length > 0 && (
+        <Section title="Bugünün randevuları">
+          <table className={s.tablo}>
+            <tbody>
+              {ozet.bugununRandevulari.map((r) => (
+                <tr key={r.id} tabIndex={0} onClick={() => navigate('/randevular')} onKeyDown={(e) => e.key === 'Enter' && navigate('/randevular')}>
+                  <td>
+                    <Plate plate={r.plaka} size="sm" />
+                  </td>
+                  <td>{r.musteriAdi}</td>
+                  <td className={s.soluk}>{ARALIK_ETIKETLERI[r.aralik]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+      )}
 
       <div className={kasaGorur ? s.bugunIzgara : undefined}>
         <div>
@@ -65,6 +102,23 @@ export function BugunSayfasi() {
       </div>
     </Screen>
   );
+}
+
+/** Talep ve randevu sayıları (yalnız bulut; demoda undefined → kartlar çizilmez). Sayılar kabuğun rozet sorgusundan; burada yalnız bugünün listesi. */
+function useTalepRandevuEki(): BugunEk | undefined {
+  const rozet = useRozetler();
+  const bugun = dayKey();
+  const { data: liste } = useQuery(() => (talepRepo ? talepRepo.randevulariListele(bugun, bugun) : Promise.resolve(null)), [bugun]);
+  if (!talepRepo) return undefined;
+  return {
+    talep: { yeni: rozet.yeniTalep, okunmamis: rozet.okunmamisTalep },
+    randevu: {
+      bekleyenIstek: rozet.randevular,
+      liste: (liste ?? [])
+        .filter((r) => r.randevu.durum === 'onaylandi' || r.randevu.durum === 'geldi')
+        .map((r) => ({ id: r.randevu.id, gun: r.randevu.gun, aralik: r.randevu.aralik, plaka: r.arac.plaka, musteriAdi: r.musteri.ad })),
+    },
+  };
 }
 
 function Liste({ satirlar, bos, haberVer, acilis }: { satirlar: WorkOrderSummary[]; bos: string; haberVer?: boolean; acilis?: boolean }) {

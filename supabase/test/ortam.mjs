@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const kok = fileURLToPath(new URL('..', import.meta.url)); // supabase/
 const oku = (f) => readFileSync(`${kok}/${f}`, 'utf8');
-export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'panel.sql', 'izinler.sql'];
+export const SQL_DOSYALARI = ['sema.sql', 'guvenlik.sql', 'islemler.sql', 'uygulama.sql', 'giris.sql', 'panel.sql', 'talep.sql', 'medya.sql', 'izinler.sql'];
 
 /**
  * Test veritabanını kurar. Varsayılan: altı dosya iki kez (tekrar çalıştırılabilirlik).
@@ -31,6 +31,16 @@ export async function kur({ dosyalar = SQL_DOSYALARI, tekrar = 2 } = {}) {
     grant execute on all functions in schema auth to anon, authenticated, service_role;
     grant execute on all functions in schema extensions to anon, authenticated, service_role;
     create publication supabase_realtime;
+    -- Storage taslağı (yalnız testte; gerçek Supabase'de storage şeması hazır gelir, RLS açıktır)
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, metadata jsonb);
+    create function storage.foldername(name text) returns text[] language sql immutable as
+      $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated, service_role;
+    grant select, insert, delete on storage.objects to authenticated;
+    grant execute on all functions in schema storage to authenticated, service_role;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;

@@ -405,3 +405,14 @@
   gap: 20px;
   align-items: start;
 }
+
+/* Bugün: tıklanabilir sayaç (Talepler / Randevular) */
+.sayacDugme {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: var(--tap);
+}
+.sayacDugme:hover {
+  border-color: var(--blue);
+}

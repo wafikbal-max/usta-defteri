@@ -287,7 +287,7 @@ function coreRepo(
         vehicles: benim.sort((a, b) => a.plate.localeCompare(b.plate)).map((vehicle) => ({ vehicle, current: vehicle.currentOwnerId === customerId })),
         workOrders: await summarize(orders),
         ledger,
-        timeline: zamanCizelgesiKur({ workOrders: orders, statusHistory, approvals, ledger, messages, ownerships, invites: [] }),
+        timeline: zamanCizelgesiKur({ workOrders: orders, statusHistory, approvals, ledger, messages, ownerships, invites: [], requests: [], requestAnswers: [], appointments: [] }),
       };
     },
 

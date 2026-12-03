@@ -3,6 +3,7 @@
  * Plaka ve telefon burada normalleştirilir; SQL kısıtları ikinci kapıdır.
  */
 import { approvedTotals } from '../../domain/money';
+import { cevapOzeti, type CevapTuru } from '../../domain/talep';
 import type { Customer, Shop, Vehicle, WorkOrderItem } from '../../domain/types';
 import { normalizePhone } from '../../lib/phone';
 import { isValidPlate, normalizePlate } from '../../lib/plate';
@@ -24,8 +25,10 @@ import type { RpcIstemcisi } from './rpc';
 
 /** `musteri_detay` çıktısı: toplamlar, bakiye ve zaman çizelgesi burada kurulur */
 type MusteriDetayJson = Omit<CustomerDetail, 'balance' | 'avgCollectionDays' | 'timeline' | 'workOrders'> &
-  Omit<ZamanHam, 'workOrders' | 'ledger'> & {
+  Omit<ZamanHam, 'workOrders' | 'ledger' | 'requestAnswers'> & {
     workOrders: (Omit<WorkOrderSummary, 'totals'> & { items: WorkOrderItem[] })[];
+    /** Cevap özeti metni burada kurulur (cevapOzeti) */
+    requestAnswers: { requestId: string; createdAt: string; tur: CevapTuru; tutar: number | null; altTutar: number | null; ustTutar: number | null; acceptedAt: string | null }[];
   };
 
 export type AracMusteriBolumu = Pick<
@@ -160,7 +163,7 @@ export function aracMusteriBolumu(
     async getCustomerDetail(customerId) {
       const d = await rpc.cagir<MusteriDetayJson | null>('musteri_detay', { p_musteri: customerId });
       if (!d) return null;
-      const { statusHistory, approvals, messages, ownerships, invites, workOrders, ...geri } = d;
+      const { statusHistory, approvals, messages, ownerships, invites, requests, requestAnswers, appointments, workOrders, ...geri } = d;
       return {
         ...geri,
         workOrders: workOrders.map(({ items, ...ozet }) => ({ ...ozet, totals: approvedTotals(items) })),
@@ -174,6 +177,9 @@ export function aracMusteriBolumu(
           messages,
           ownerships,
           invites,
+          requests,
+          requestAnswers: requestAnswers.map((c) => ({ requestId: c.requestId, createdAt: c.createdAt, tur: c.tur, ozet: cevapOzeti(c), acceptedAt: c.acceptedAt })),
+          appointments,
         }),
       };
     },

@@ -313,3 +313,9 @@
 .dangerZone {
   border-color: color-mix(in srgb, var(--red) 40%, var(--border));
 }
+
+.medyaUyari {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--amber);
+}

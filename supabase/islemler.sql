@@ -185,6 +185,7 @@ create or replace function talep_olustur(p_dukkan uuid, p_arac uuid, p_tur text,
 declare v_musteri uuid := benim_kaydim(p_dukkan); v_id uuid;
 begin
   if v_musteri is null then raise exception 'musteri_kaydi_yok'; end if;
+  if length(btrim(coalesce(p_aciklama, ''))) not between 1 and 2000 then raise exception 'gecersiz_bilgi'; end if;
   if p_arac is not null and not exists (select 1 from arac_sahiplikleri
        where arac_id = p_arac and musteri_id = v_musteri and bitis is null) then
     raise exception 'arac_size_ait_degil';
@@ -198,8 +199,21 @@ create or replace function talep_medya_ekle(p_talep uuid, p_tur text, p_yol text
   language plpgsql security definer set search_path = public as $$
 declare v_dukkan uuid; v_id uuid; v_sayi int;
 begin
-  if not talep_benim_mi(p_talep) then raise exception 'yetki_yok'; end if;
-  select dukkan_id into v_dukkan from talepler where id = p_talep;
+  -- Talep satırı kilitlenir: aynı anda gelen iki yükleme sınırı aşamaz
+  select dukkan_id into v_dukkan from talepler where id = p_talep for update;
+  -- Müşteri kendi talebine, dükkân üyesi (telefonla gelen talep) kendi dükkânının talebine ekler (Plan 4)
+  if v_dukkan is null or not (talep_benim_mi(p_talep) or dukkan_uyesi_mi(v_dukkan)) then raise exception 'yetki_yok'; end if;
+  -- Müşterinin yazışması pasifte de açık; dükkân üyesi pasifte eklemez (Storage politikasıyla aynı kural)
+  if not talep_benim_mi(p_talep) and not dukkan_aktif_mi(v_dukkan) then raise exception 'abonelik_pasif'; end if;
+  -- Dosya Storage'da talebin klasöründe olmalı: <dukkan_id>/<talep_id>/<dosya>
+  if p_tur not in ('foto', 'video') or p_yol is null
+     or left(p_yol, length(v_dukkan::text || '/' || p_talep::text || '/')) <> v_dukkan::text || '/' || p_talep::text || '/'
+     or length(p_yol) <= length(v_dukkan::text || '/' || p_talep::text || '/') or strpos(p_yol, '..') > 0 then
+    raise exception 'gecersiz_bilgi';
+  end if;
+  -- Tekrar çağrılabilir: yanıtı kaybolan istek yeniden gelirse aynı kayıt döner (kopya ve sınır hatası yok)
+  select id into v_id from talep_medyalari where talep_id = p_talep and yol = p_yol;
+  if v_id is not null then return v_id; end if;
   select count(*) into v_sayi from talep_medyalari where talep_id = p_talep and tur = p_tur;
   if (p_tur = 'foto' and v_sayi >= 4) or (p_tur = 'video' and v_sayi >= 1) then raise exception 'medya_siniri'; end if;
   insert into talep_medyalari (dukkan_id, talep_id, tur, yol) values (v_dukkan, p_talep, p_tur, p_yol) returning id into v_id;
@@ -211,7 +225,8 @@ create or replace function talep_cevapla(p_talep uuid, p_tur text, p_tutar bigin
   language plpgsql security definer set search_path = public as $$
 declare v_dukkan uuid; v_id uuid;
 begin
-  select dukkan_id into v_dukkan from talepler where id = p_talep and durum in ('yeni', 'cevaplandi');
+  -- Talep kilitlenir: kabul, iptal ve iş emrine dönüşümle aynı sırada (durum kilitten sonra okunur)
+  select dukkan_id into v_dukkan from talepler where id = p_talep and durum in ('yeni', 'cevaplandi') for update;
   if v_dukkan is null or not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
   insert into talep_cevaplari (dukkan_id, talep_id, tur, tutar, alt_tutar, ust_tutar, not_metni, onerilen_gun, onerilen_aralik, cevaplayan)
     values (v_dukkan, p_talep, p_tur, p_tutar, p_alt, p_ust, p_not, p_gun, p_aralik, auth.uid()) returning id into v_id;
@@ -228,7 +243,13 @@ begin
     from talep_cevaplari tc join talepler t on t.id = tc.talep_id left join araclar a on a.id = t.arac_id
    where tc.id = p_cevap;
   if c.id is null or not talep_benim_mi(c.talep_id) then raise exception 'yetki_yok'; end if;
-  if c.kabul_tarihi is not null then return; end if;
+  -- Talep kilitlenir: araya yeni cevap giremez (talep_cevapla aynı kilidi alır)
+  perform 1 from talepler where id = c.talep_id for update;
+  if exists (select 1 from talep_cevaplari x where x.id = p_cevap and x.kabul_tarihi is not null) then return; end if;
+  -- Geçerli cevap en son cevaptır: dükkân yeni cevap yazdıysa eskisi kabul edilemez (Plan 4)
+  if exists (select 1 from talep_cevaplari x where x.talep_id = c.talep_id and (x.olusturma, x.id) > (c.olusturma, c.id)) then
+    raise exception 'cevap_eskidi';
+  end if;
   update talep_cevaplari set kabul_tarihi = now(), kabul_metni =
     coalesce(c.plaka, '-') || ' — ' || c.aciklama || ' — ' ||
     case c.tur
@@ -245,6 +266,7 @@ declare v_dukkan uuid; v_tur text; v_id uuid;
 begin
   select dukkan_id into v_dukkan from talepler where id = p_talep;
   if v_dukkan is null then raise exception 'yetki_yok'; end if;
+  if length(btrim(coalesce(p_metin, ''))) not between 1 and 2000 then raise exception 'gecersiz_bilgi'; end if;
   if dukkan_uyesi_mi(v_dukkan) then v_tur := 'dukkan';
   elsif talep_benim_mi(p_talep) then v_tur := 'musteri';
   else raise exception 'yetki_yok'; end if;
@@ -258,7 +280,7 @@ create or replace function talep_iptal(p_talep uuid) returns void
   language plpgsql security definer set search_path = public as $$
 declare v_dukkan uuid; v_durum text;
 begin
-  select dukkan_id, durum into v_dukkan, v_durum from talepler where id = p_talep;
+  select dukkan_id, durum into v_dukkan, v_durum from talepler where id = p_talep for update;
   if v_dukkan is null or not (dukkan_uyesi_mi(v_dukkan) or talep_benim_mi(p_talep)) then raise exception 'yetki_yok'; end if;
   if v_durum = 'is_emrine_dondu' then raise exception 'talep_kapatilamaz'; end if;
   update talepler set durum = 'iptal', guncelleme = now() where id = p_talep;
@@ -405,11 +427,48 @@ begin
   return v_yil || '-' || case when v_sayac >= 10000 then v_sayac::text else lpad(v_sayac::text, 4, '0') end;
 end $$;
 
+-- Talepte en son KABUL EDİLMİŞ net fiyatı iş emrine onaylı işçilik kalemi olarak taşır (KDV %20 dahil girildiği için
+-- KDV hariç birim fiyata çevrilir). Kabul edilmiş net cevap yoksa bir şey yazmaz. Randevudan ve talepten iş emri ortak yolu.
+create or replace function talep_fiyatini_kaleme_tasi(p_talep uuid, p_is_emri uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare v_net bigint; v_dukkan uuid; v_sikayet text; v_birim bigint;
+begin
+  select dukkan_id, aciklama into v_dukkan, v_sikayet from talepler where id = p_talep;
+  select tutar into v_net from talep_cevaplari
+   where talep_id = p_talep and tur = 'net' and kabul_tarihi is not null order by kabul_tarihi desc, id desc limit 1;
+  if v_net is not null then
+    -- KDV kalemde ayrıca yuvarlanır: kalem brütü (kalem_brut) kabul edilen tutarı geçmeyen en büyük birim fiyat seçilir.
+    -- Her kuruş tutar tam karşılanamaz (ör. 120,03 TL → 120,02 TL); müşteri kabul ettiğinden fazla ödemez.
+    v_birim := floor(v_net * 100.0 / 120);
+    if kalem_brut(1, v_birim + 1, 20) <= v_net then v_birim := v_birim + 1; end if;
+    insert into is_emri_kalemleri (dukkan_id, is_emri_id, tur, aciklama, adet, birim_fiyat, kdv_orani, onayli)
+      values (v_dukkan, p_is_emri, 'iscilik', coalesce(v_sikayet, 'Kabul edilen fiyat'), 1, v_birim, 20, true);
+  end if;
+end $$;
+revoke execute on function talep_fiyatini_kaleme_tasi(uuid, uuid) from public, anon, authenticated;
+
+-- Talep iş emrine dönünce: araç geldiği randevu "geldi" olur, talebe bağlı diğer açık randevular iptal edilir
+-- (bir talepten tek iş emri). p_talep null ise yalnız p_geldi işlenir. İç yardımcı (izinler.sql kapatır).
+create or replace function talep_randevularini_kapat(p_talep uuid, p_geldi uuid, p_is_emri uuid) returns void
+  language sql security definer set search_path = public as $$
+  update randevular
+     set durum = case when id = p_geldi then 'geldi' else 'iptal' end,
+         is_emri_id = case when id = p_geldi then p_is_emri else is_emri_id end,
+         guncelleme = now()
+   where id = p_geldi or (talep_id = p_talep and durum in ('istendi', 'onaylandi', 'baska_zaman_onerildi'));
+$$;
+
 create or replace function randevudan_is_emri_ac(p_randevu uuid, p_km int default null) returns uuid
   language plpgsql security definer set search_path = public as $$
-declare r randevular := randevu_uye_kilitle(p_randevu); v_sahip uuid; v_ie uuid; v_sikayet text; v_net bigint;
+declare r randevular; v_sahip uuid; v_ie uuid; v_sikayet text; v_talep_durum text;
 begin
+  -- Kilit sırası talepten_is_emri_ac ile aynı: önce talep, sonra randevu
+  perform 1 from talepler where id = (select talep_id from randevular where id = p_randevu) for update;
+  r := randevu_uye_kilitle(p_randevu);
   if r.durum <> 'onaylandi' then raise exception 'randevu_durumu_uygun_degil'; end if;
+  -- Talep zaten iş emrine döndüyse (başka randevudan ya da randevusuz) ikinci iş emri açılmaz
+  select durum into v_talep_durum from talepler where id = r.talep_id;
+  if v_talep_durum = 'is_emrine_dondu' then raise exception 'talep_durumu_uygun_degil'; end if;
   select musteri_id into v_sahip from arac_sahiplikleri where arac_id = r.arac_id and bitis is null;
   -- Araç randevudan sonra el değiştirdiyse eski sahibin talebi ve fiyatı yeni sahibin iş emrine taşınmaz
   if v_sahip is distinct from r.musteri_id then raise exception 'arac_sahibi_degisti'; end if;
@@ -421,15 +480,10 @@ begin
   insert into is_emri_durum_gecmisi (dukkan_id, is_emri_id, durum) values (r.dukkan_id, v_ie, 'kabul');
   if p_km is not null then update araclar set km = greatest(coalesce(km, 0), p_km) where id = r.arac_id; end if;
   if r.talep_id is not null then
-    select tutar into v_net from talep_cevaplari
-     where talep_id = r.talep_id and tur = 'net' and kabul_tarihi is not null order by kabul_tarihi desc limit 1;
-    if v_net is not null then
-      insert into is_emri_kalemleri (dukkan_id, is_emri_id, tur, aciklama, adet, birim_fiyat, kdv_orani, onayli)
-        values (r.dukkan_id, v_ie, 'iscilik', coalesce(v_sikayet, 'Kabul edilen fiyat'), 1, round(v_net * 100.0 / 120), 20, true);
-    end if;
+    perform talep_fiyatini_kaleme_tasi(r.talep_id, v_ie);
     update talepler set durum = 'is_emrine_dondu', is_emri_id = v_ie, guncelleme = now() where id = r.talep_id;
   end if;
-  update randevular set durum = 'geldi', is_emri_id = v_ie, guncelleme = now() where id = r.id;
+  perform talep_randevularini_kapat(r.talep_id, r.id, v_ie);
   return v_ie;
 end $$;
 

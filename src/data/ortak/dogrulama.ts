@@ -3,6 +3,7 @@
  * Metinler kullanıcıya aynen gösterilir; iki repo aynı hatada aynı metni verir.
  * Supabase'de sunucu aynı kuralları ayrıca denetler (ikinci kapı).
  */
+import type { CevapGirdisi } from '../../domain/talep';
 import type { PaymentMethod } from '../../domain/types';
 import { UNIT_LABELS } from '../../domain/types';
 import { normalizePhone } from '../../lib/phone';
@@ -158,4 +159,32 @@ export function aracGirdisiniDogrula<T extends VehiclePatch>(g: T): T {
   if (g.fuel && !['benzin', 'dizel', 'lpg', 'hibrit', 'elektrik'].includes(g.fuel)) throw new RepoError('Yakıt türü hatalı.');
   if (g.transmission && !['manuel', 'otomatik'].includes(g.transmission)) throw new RepoError('Vites türü hatalı.');
   return r as T;
+}
+
+/**
+ * Talep cevabı (Plan 4). Türüne ait olmayan tutarlar atılır; not kırpılır, boşsa atılır.
+ * Sunucu (talep_cevaplari check kısıtları) aynı kuralları ayrıca denetler.
+ */
+export function cevapGirdisiniDogrula(g: CevapGirdisi): CevapGirdisi {
+  const sonuc: CevapGirdisi = { tur: g.tur };
+  if (g.tur === 'net') {
+    if (!g.tutar || !Number.isInteger(g.tutar) || g.tutar <= 0) throw new RepoError('Fiyatı yazın.');
+    sonuc.tutar = g.tutar;
+  } else if (g.tur === 'yaklasik') {
+    const alt = g.altTutar ?? 0;
+    const ust = g.ustTutar ?? 0;
+    if (!Number.isInteger(alt) || !Number.isInteger(ust) || alt <= 0 || ust <= 0) throw new RepoError('Fiyatı yazın.');
+    if (alt >= ust) throw new RepoError('Alt fiyat üst fiyattan küçük olmalı.');
+    sonuc.altTutar = alt;
+    sonuc.ustTutar = ust;
+  }
+  const not = g.not?.trim();
+  if (not && not.length > 2000) throw new RepoError('Not çok uzun.');
+  if (not) sonuc.not = not;
+  if (g.onerilenGun) {
+    if (!g.onerilenAralik) throw new RepoError('Sabah mı öğleden sonra mı, seçin.');
+    sonuc.onerilenGun = g.onerilenGun;
+    sonuc.onerilenAralik = g.onerilenAralik;
+  }
+  return sonuc;
 }

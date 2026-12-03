@@ -398,7 +398,12 @@ create table if not exists talepler (
   guncelleme timestamptz not null default now(),
   check (tur = 'genel_soru' or arac_id is not null)
 );
+-- Plan 4: talebi kim kaydetti (müşteri uygulaması ya da usta telefonla), okunmamış mesaj işaretleri
+alter table talepler add column if not exists kaynak text not null default 'musteri' check (kaynak in ('musteri', 'dukkan'));
+alter table talepler add column if not exists dukkan_okuma timestamptz;
+alter table talepler add column if not exists musteri_okuma timestamptz;
 create index if not exists talepler_dukkan_durum on talepler (dukkan_id, durum);
+create index if not exists talepler_dukkan_guncelleme on talepler (dukkan_id, guncelleme desc, id desc);
 create index if not exists talepler_musteri on talepler (musteri_id);
 
 create table if not exists talep_cevaplari (

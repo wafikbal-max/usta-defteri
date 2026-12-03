@@ -1,6 +1,4 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { repo } from './data/repo';
-import { useQuery } from './hooks/useQuery';
 import { CreditScreen } from './screens/credit/CreditScreen';
 import { ReceiptScreen } from './screens/receipt/ReceiptScreen';
 import { SettingsScreen } from './screens/settings/SettingsScreen';
@@ -25,10 +23,14 @@ import { IsEmirleriSayfasi } from './panel/IsEmirleriSayfasi';
 import { MusterilerSayfasi } from './panel/MusterilerSayfasi';
 import { AraclarSayfasi } from './panel/AraclarSayfasi';
 import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
+import { TaleplerSayfasi } from './panel/TaleplerSayfasi';
+import { TalepDetaySayfasi } from './panel/TalepDetaySayfasi';
+import { RandevularSayfasi } from './panel/RandevularSayfasi';
+import { RandevuAyarlariSayfasi } from './panel/RandevuAyarlariSayfasi';
 import { DavetDugmesi } from './panel/DavetSheet';
 import { PanelKabugu } from './panel/PanelKabugu';
 import { BugunSayfasi } from './panel/BugunSayfasi';
-import { onayBekleyenSayisi } from './domain/isEmriSayilari';
+import { RozetSaglayici, useRozetSorgusu, type Rozetler } from './panel/rozetler';
 import type { ReactNode } from 'react';
 import { FeedbackProvider } from './ui/feedback';
 import { TabBar } from './ui/Layout';
@@ -55,6 +57,10 @@ export function App() {
             <Route path="/arac/:id" element={<VehicleDetailScreen />} />
             <Route path="/is-emirleri" element={<GenisDar genis={<IsEmirleriSayfasi />} dar={<WorkOrdersScreen />} />} />
             <Route path="/is-emri/:id" element={<WorkOrderDetailScreen />} />
+            <Route path="/talepler" element={<TaleplerSayfasi />} />
+            <Route path="/talep/:id" element={<TalepDetaySayfasi />} />
+            <Route path="/randevular" element={<RandevularSayfasi />} />
+            <Route path="/ayarlar/randevu" element={<RandevuAyarlariSayfasi />} />
             <Route path="/musteriler" element={<MusterilerSayfasi />} />
             <Route path="/musteri/:id" element={<MusteriDetaySayfasi davetDugmesi={(d) => <DavetDugmesi customer={d.customer} />} />} />
             <Route path="/araclar" element={<GenisDar genis={<AraclarSayfasi />} dar={<VehiclesScreen />} />} />
@@ -98,8 +104,12 @@ function OturumKapisi() {
 /** Ekran genişliğine göre kabuk: web'de ≥1024 px panel, değilse telefon kabuğu */
 function Kabuk() {
   const genis = useGenisEkran();
-  const onayBekleyen = useOnayBekleyen();
-  return genis ? <PanelKabugu rozetler={{ '/is-emirleri': onayBekleyen }} /> : <AppShell onayBekleyen={onayBekleyen} />;
+  const r = useRozetSorgusu();
+  return (
+    <RozetSaglayici deger={r}>
+      {genis ? <PanelKabugu rozetler={{ '/is-emirleri': r.isEmirleri, '/talepler': r.talepler, '/randevular': r.randevular }} /> : <AppShell rozetler={r} />}
+    </RozetSaglayici>
+  );
 }
 
 /** Aynı yolda geniş ekranda panel sayfası, dar ekranda telefon ekranı */
@@ -107,19 +117,13 @@ function GenisDar({ genis, dar }: { genis: ReactNode; dar: ReactNode }) {
   return <>{useGenisEkran() ? genis : dar}</>;
 }
 
-/** Onay bekleyen iş emri sayısı (sayaç sorgusu; tam liste indirilmez) */
-function useOnayBekleyen(): number {
-  const { data } = useQuery(() => repo.countOpenWorkOrders(), []);
-  return data ? onayBekleyenSayisi(data) : 0;
-}
-
 /** Usta ekranlarının ortak kabuğu: ortalanmış telefon kolonu + alt sekme çubuğu */
-function AppShell({ onayBekleyen }: { onayBekleyen: number }) {
+function AppShell({ rozetler }: { rozetler: Rozetler }) {
   return (
     <div className={s.app}>
       <Outlet />
-      {/* Sekme çubuğu: İş Emirleri sekmesinde onay bekleyen sayısı (Kabuk'taki tek sorgudan) */}
-      <TabBar badges={{ '/is-emirleri': onayBekleyen }} />
+      {/* İş Emirleri sekmesinin rozeti: alt sekmelerin (iş emri, talep, randevu) toplamı — Kabuk'taki tek sorgudan */}
+      <TabBar badges={{ '/is-emirleri': rozetler.isEmirleri + rozetler.talepler + rozetler.randevular }} />
     </div>
   );
 }

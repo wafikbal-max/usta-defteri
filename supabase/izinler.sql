@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → izinler (yedisi de).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → izinler (dokuzu da).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -68,3 +68,11 @@ revoke execute on function calisan_davet_kod_ozeti(uuid, text) from authenticate
 revoke execute on function musteri_ayrinti_yaz(uuid, jsonb) from authenticated;
 revoke execute on function arac_ayrinti_yaz(uuid, jsonb) from authenticated;
 revoke execute on function musteri_uygulama_durumu(uuid, uuid) from authenticated;
+-- Plan 4 iç yardımcıları (talep.sql / islemler.sql): yalnız diğer güvenli fonksiyonların içinden
+revoke execute on function talep_fiyatini_kaleme_tasi(uuid, uuid) from authenticated;
+revoke execute on function j_talep(talepler) from authenticated;
+revoke execute on function j_talep_cevabi(talep_cevaplari) from authenticated;
+revoke execute on function j_randevu(randevular) from authenticated;
+revoke execute on function talep_dukkan_okunmamis_mi(talepler) from authenticated;
+revoke execute on function talep_randevularini_kapat(uuid, uuid, uuid) from authenticated;
+revoke execute on function j_randevu_satiri(randevular, dukkan_ayarlari) from authenticated;

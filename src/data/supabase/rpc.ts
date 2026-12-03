@@ -82,11 +82,30 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   sahip_degistirilemez: 'Dükkân sahibi değiştirilemez.',
   calisan_bulunamadi: 'Çalışan bulunamadı.',
   kayit_onay_bekliyor: 'Önce müşterinin kaydını onaylayın.',
+  // Talep ve randevu (Plan 4)
+  talep_durumu_uygun_degil: 'Bu talep için bu işlem artık yapılamaz.',
+  talep_kapatilamaz: 'İş emrine dönmüş talep iptal edilemez.',
+  cevap_eskidi: 'Dükkân yeni bir cevap yazdı; lütfen onu inceleyin.',
+  aralik_dolu: 'Bu gün ve saat aralığı dolu.',
+  aralik_uygun_degil: 'Bu gün ve saat aralığı seçilemez.',
+  medya_siniri: 'En çok 4 fotoğraf ve 1 video eklenebilir.',
+  arac_sahibi_degisti: 'Araç başka müşteriye devredilmiş; iş emri açılamaz.',
+  arac_size_ait_degil: 'Bu araç bu müşteriye ait değil.',
+  randevu_durumu_uygun_degil: 'Bu randevu için bu işlem artık yapılamaz.',
+  musteri_kaydi_yok: 'Müşteri kaydı bulunamadı.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';
 const BAGLANTI_YOK = 'Bağlantı yok. İnternet gelince tekrar deneyin.';
 const BEKLENMEYEN = 'Beklenmeyen bir hata oluştu.';
+
+/**
+ * Sunucu isteği kesin reddetti mi? Bağlantı / oturum / beklenmeyen hatada istek sunucuda tamamlanmış olabilir
+ * (yanıt kaybolmuş); bu durumda geri alma (ör. yüklenen dosyayı silme) yapılmaz.
+ */
+export function sunucuReddettiMi(e: unknown): boolean {
+  return e instanceof RepoError && ![BAGLANTI_YOK, OTURUM_DOLDU, BEKLENMEYEN].includes(e.message);
+}
 
 export function sqlHatasiniCevir(mesaj: string): RepoError {
   if (/JWT expired/i.test(mesaj)) return new RepoError(OTURUM_DOLDU);

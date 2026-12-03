@@ -95,7 +95,7 @@ export function Loading() {
 
 const TABS = [
   { to: '/', label: 'Araçlar', match: ['/', '/arac'], icon: <CarIcon /> },
-  { to: '/is-emirleri', label: 'İş Emirleri', match: ['/is-emirleri', '/is-emri'], icon: <ClipboardIcon /> },
+  { to: '/is-emirleri', label: 'İş Emirleri', match: ['/is-emirleri', '/is-emri', '/talepler', '/talep', '/randevular'], icon: <ClipboardIcon /> },
   { to: '/veresiye', label: 'Veresiye', match: ['/veresiye'], icon: <BookIcon /> },
   { to: '/dukkan/kasa', label: 'Dükkan', match: ['/dukkan'], icon: <StoreIcon /> },
   { to: '/ayarlar', label: 'Ayarlar', match: ['/ayarlar'], icon: <GearIcon /> },

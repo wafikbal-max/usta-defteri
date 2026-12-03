@@ -1,7 +1,8 @@
 /** Oturum durumu: kim giriş yaptı, usta mı müşteri mi, hangi dükkân. Supabase yoksa demo. */
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { hesapRepoyuAyarla, repoyuAyarla } from '../data/repo';
+import { hesapRepoyuAyarla, repoyuAyarla, talepRepoyuAyarla } from '../data/repo';
 import { createHesapRepo } from '../data/supabase/hesap';
+import { createTalepRepo, supabaseDepolama } from '../data/supabase/talep';
 import { RepoError } from '../data/types';
 import { createSupabaseRepo } from '../data/supabase/supabaseRepo';
 import { supabaseCanlilik } from '../data/supabase/canlilik';
@@ -191,6 +192,7 @@ function ustaRepoyuKur(uyelik: Uyelik) {
   if (!supabase) return;
   repoyuAyarla(createSupabaseRepo(supabaseRpc(supabase), uyelik.dukkanId, supabaseCanlilik(supabase, uyelik.dukkanId)));
   hesapRepoyuAyarla(createHesapRepo(supabaseRpc(supabase), uyelik.dukkanId));
+  talepRepoyuAyarla(createTalepRepo(supabaseRpc(supabase), supabaseDepolama(supabase), uyelik.dukkanId));
 }
 
 export function OturumSaglayici({ children }: { children: ReactNode }) {
@@ -198,7 +200,10 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   const veri = useRef<{ uyelikler: Uyelik[]; kayitlar: MusteriKaydi[] }>({ uyelikler: [], kayitlar: [] });
   const uygula = useCallback((yeni: OturumDurumu) => {
     if (yeni.tur === 'usta') ustaRepoyuKur(yeni.uyelik);
-    else hesapRepoyuAyarla(null);
+    else {
+      hesapRepoyuAyarla(null);
+      talepRepoyuAyarla(null);
+    }
     setDurum(yeni);
   }, []);
 

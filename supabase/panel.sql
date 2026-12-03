@@ -138,7 +138,8 @@ end $$;
 
 -- =====================================================================
 -- Müşteri detayı: zaman çizelgesinin ham verisi (çizelge TypeScript'te domain ile kurulur)
--- İş emirleri, durum geçmişi, teklif kararları, cari, WhatsApp mesaj kayıtları, araç dönemleri, davet tarihleri.
+-- İş emirleri, durum geçmişi, teklif kararları, cari, WhatsApp mesaj kayıtları, araç dönemleri, davet tarihleri,
+-- talepler, talep cevapları ve randevular (talep mesaj metinleri dönmez).
 -- Davetlerden yalnız tarih döner (kod özeti asla). Kasa yetkisi gerekmez (bakiye çalışana açık).
 -- =====================================================================
 create or replace function musteri_detay(p_musteri uuid) returns jsonb
@@ -183,7 +184,20 @@ begin
         from arac_sahiplikleri s join araclar a on a.id = s.arac_id where s.musteri_id = m.id), '[]'::jsonb),
     'invites', coalesce((
       select jsonb_agg(jsonb_build_object('createdAt', iso(d.olusturma), 'usedAt', iso(d.kullanildi)) order by d.olusturma)
-        from davetler d where d.musteri_id = m.id), '[]'::jsonb));
+        from davetler d where d.musteri_id = m.id), '[]'::jsonb),
+    -- Talep, cevap ve randevu: zaman çizelgesi için (talep mesaj metinleri dönmez)
+    'requests', coalesce((
+      select jsonb_agg(jsonb_build_object('id', t.id, 'createdAt', iso(t.olusturma), 'tur', t.tur, 'aciklama', t.aciklama,
+                                          'durum', t.durum, 'kaynak', t.kaynak) order by t.olusturma)
+        from talepler t where t.musteri_id = m.id), '[]'::jsonb),
+    'requestAnswers', coalesce((
+      select jsonb_agg(jsonb_build_object('requestId', c.talep_id, 'createdAt', iso(c.olusturma), 'tur', c.tur, 'tutar', c.tutar,
+                                          'altTutar', c.alt_tutar, 'ustTutar', c.ust_tutar, 'acceptedAt', iso(c.kabul_tarihi)) order by c.olusturma)
+        from talep_cevaplari c join talepler t on t.id = c.talep_id where t.musteri_id = m.id), '[]'::jsonb),
+    'appointments', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'createdAt', iso(r.olusturma), 'gun', r.gun, 'aralik', r.aralik, 'durum', r.durum)
+                       order by r.olusturma)
+        from randevular r where r.musteri_id = m.id), '[]'::jsonb));
 end $$;
 
 -- =====================================================================

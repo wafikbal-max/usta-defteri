@@ -8,6 +8,7 @@
  */
 import { createDexieRepo } from './dexie/dexieRepo';
 import type { HesapRepo } from './hesap';
+import type { TalepRepo } from './talep';
 import type { Repo } from './types';
 
 /**
@@ -28,5 +29,13 @@ export function hesapRepoyuAyarla(r: HesapRepo | null): void {
   hesapRepo = r;
 }
 
+/** Talepler ve randevular: yalnız bulutta (usta girişinde ayarlanır). Demo ve çıkışta null. */
+export let talepRepo: TalepRepo | null = null;
+
+export function talepRepoyuAyarla(r: TalepRepo | null): void {
+  talepRepo = r;
+}
+
 export * from './types';
 export type { Calisan, CalisanDaveti, HesapRepo, UretilenDavet } from './hesap';
+export type * from './talep';
