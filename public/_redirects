@@ -1,0 +1,2 @@
+# Tek sayfa uygulama: /takip/..., /is-emri/... gibi doğrudan açılan adresler index.html'e düşer (Cloudflare Pages / Netlify)
+/*    /index.html   200

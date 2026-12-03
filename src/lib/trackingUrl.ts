@@ -1,10 +1,8 @@
-/**
- * Müşteri takip bağlantısının tam adresi.
- * Şimdilik veriler cihazda olduğu için bağlantı yalnızca aynı cihazda açılır;
- * Supabase'e geçince aynı adres her yerden çalışacak.
- */
+import { genelAdres } from './genelAdres';
+
+/** Müşteri takip bağlantısının tam adresi (kök: genelAdres — canlıda alan adı) */
 export function trackingUrl(token: string): string {
-  return `${window.location.origin}/takip/${token}`;
+  return `${genelAdres()}/takip/${token}`;
 }
 
 /** Şablon önizlemelerinde gerçek bağlantı yerine gösterilen metin */

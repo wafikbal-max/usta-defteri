@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { genelAdres } from '../lib/genelAdres';
 import { hesapRepo, type Calisan, type UretilenDavet } from '../data/repo';
 import { useOturum } from '../giris/oturum';
 import { useYetki } from '../giris/yetki';
@@ -176,7 +177,7 @@ function DavetFormu({ open, onClose }: { open: boolean; onClose: () => void }) {
     void run(async () => setSonuc(await h.calisanDavetEt({ ad: ad.trim(), eposta: eposta.trim(), kasaGorur: kasa })));
 
   if (sonuc) {
-    const mesaj = calisanDavetMesaji({ dukkanAdi, ad: ad.trim(), kod: sonuc.kod, katilLinki: katilLinki(window.location.origin), sonKullanma: sonuc.sonKullanma });
+    const mesaj = calisanDavetMesaji({ dukkanAdi, ad: ad.trim(), kod: sonuc.kod, katilLinki: katilLinki(genelAdres()), sonKullanma: sonuc.sonKullanma });
     const telNo = normalizePhone(tel);
     return (
       <BottomSheet
@@ -190,7 +191,7 @@ function DavetFormu({ open, onClose }: { open: boolean; onClose: () => void }) {
         }
       >
         <p className={s.soluk}>
-          {ad.trim()} bu kodla {katilLinki(window.location.origin)} adresinden katılır.
+          {ad.trim()} bu kodla {katilLinki(genelAdres())} adresinden katılır.
         </p>
         <div className={`num ${s.davetKod}`} aria-label="Davet kodu">
           {sonuc.kod.slice(0, 3)} {sonuc.kod.slice(3)}
