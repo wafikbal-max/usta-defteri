@@ -38,6 +38,11 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 - **05.12.2026** — Web paneli **Cloudflare Pages**'te (ücretsiz, ticari kullanıma izinli), adres **https://wafextr.xyz** (www de aynı siteye).
   Alan adı Natro'da kayıtlı, DNS yönetimi Cloudflare'de (ad sunucuları Cloudflare'e çevrildi). `*.pages.dev` adresleri Türkiye'den
   açılmıyor: kullanıcılara hep kendi alan adı verilir.
+- **05.12.2026** — Hesaplar: ilk usta hesabı **platform yöneticisi (admin)** yapıldı; pilot boyunca Ömer Usta dükkânında sahip üyeliği
+  de duruyor (destek için; pilot bitince `aktif=false`). Dükkâna ikinci bir sahip hesabı eklendi. Uygulamada admin ekranı yok:
+  dükkân açma/abonelik Supabase'den yapılır; dükkâna bağlı olmayan hesap girişte "Bu hesap bir dükkâna bağlı değil" görür.
+  Usta hesaplarında başkasına ait alan adı kullanılmaz (sıfırlama postası o alan adının sahibine gider); öneri
+  `<dükkân kodu>@wafextr.xyz` + Cloudflare Email Routing ile yöneticinin postasına iletme.
 
 ## Açık sorular
 
