@@ -35,6 +35,9 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 - **03.12.2026** — Talepte geçerli cevap **en son** cevaptır; eski cevap kabul edilemez (`cevap_eskidi`). Kabul edilen net fiyat iş emrine KDV hariç onaylı işçilik kalemi olarak geçer.
 - **03.12.2026** — Talep/randevu yalnız bulutta (`TalepRepo`); demo modunda menü, ekran ve Bugün kartları gizli.
 - **03.12.2026** — Talep fotoğraf/videosu özel `talep-medya` kovasında (yol `<dükkân>/<talep>/…`, en çok 4 foto + 1 video ≤30 sn, foto 1600 px JPEG), imzalı adres 1 saat. Sahip ayarlarda kullanılan alanı görür (%80'de uyarı).
+- **05.12.2026** — Web paneli **Cloudflare Pages**'te (ücretsiz, ticari kullanıma izinli), adres **https://wafextr.xyz** (www de aynı siteye).
+  Alan adı Natro'da kayıtlı, DNS yönetimi Cloudflare'de (ad sunucuları Cloudflare'e çevrildi). `*.pages.dev` adresleri Türkiye'den
+  açılmıyor: kullanıcılara hep kendi alan adı verilir.
 
 ## Açık sorular
 
@@ -49,6 +52,16 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   Herkese açık kayıt kapalı. `davet-kullan` Edge Function yüklendi (JWT doğrulaması kapalı; yeni SECRET/PUBLISHABLE_KEYS okur).
   İlk dükkân açıldı: "Ömer Usta Oto Servis" (kod OMERUS), sahibi panelden eklenen usta hesabı. Telefon henüz girilmedi.
   Uygulama `.env.local` ile canlıya bağlı (dosya git dışında).
+  05.12.2026: dokuz SQL dosyasının hepsi (Plan 4 dahil) KURULUM.md sırasıyla yeniden çalıştırıldı. Kontrol: yeni fonksiyonlar ve
+  `talep-medya` kovası (özel, 25 MB) var; anon yine yalnız iki takip fonksiyonu; RLS'si kapalı tablo yok.
+  Auth → URL Configuration: Site URL `https://wafextr.xyz`; yönlendirme `https://wafextr.xyz/**`, `https://www.wafextr.xyz/**`,
+  `http://localhost:5173/**`.
+- **Web paneli:** Cloudflare hesabında Pages projesi `usta-defteri`, GitHub `wafikbal-max/usta-defteri` → `main` dalına her push
+  otomatik derlenip yayına çıkar (`npm run build`, çıktı `dist`). Ortam değişkenleri Cloudflare'de: `VITE_SUPABASE_URL`,
+  `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_GENEL_ADRES=https://wafextr.xyz`, `NODE_VERSION=22` (`VITE_UYGULAMA_LINKI` henüz yok).
+  Değişken değişince Deployments'tan yeniden derlemek gerekir. Cloudflare alan adı ayarı: Caching → Browser Cache TTL =
+  **Respect Existing Headers** (yoksa `public/_headers`'daki `sw.js` no-cache kuralı ezilir, yeni sürüm 4 saat gecikir).
+  Canlıda görüldü (05.12.2026): giriş, Bugün sayaçları, Talepler, Randevular ekranları; `/takip/…` doğrudan açılıyor; konsol temiz.
 
 ## Sıradaki iş
 
@@ -68,9 +81,14 @@ Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Te
    Kullanıcı onaylarsa dal `main`'e birleştirilir. Ardından **Plan 4** (talep, mesaj, randevu) — planı Claude yazar.
 3. **Plan 4** (talep, mesaj, randevu) — plan: `docs/superpowers/plans/2026-12-03-plan-4-talep-randevu.md`. Görev 1–7 yazıldı ve
    testleri geçiyor; dal `plan-4-talep-randevu` (Plan 3 dalından), **commit yok**. Codex incelemesi yapıldı (03.12.2026), 7 bulgu
-   düzeltildi. **Canlıya alma:** SQL Editor'de bu sırayla çalıştır (hepsi tekrar çalıştırılabilir): `sema.sql` (talepler'e yeni
-   sütunlar), `islemler.sql`, `panel.sql`, `talep.sql`, `medya.sql`, en son `izinler.sql` (yeni iç fonksiyonlar kapatılır).
-   Sonra panelde uçtan uca deneme:
-   telefonla talep, cevap, mesaj, randevu, geldi → iş emri, randevu ayarları. Ekranlar tarayıcıda canlı veriyle henüz görülmedi.
-4. **Ruhsat okuma** — plan: `docs/superpowers/plans/2026-12-03-plan-ruhsat-okuma.md`; kullanıcıdan 2–3 karartılmış ruhsat fotoğrafı bekleniyor.
-5. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
+   düzeltildi. `main`'e birleştirildi; **SQL'ler canlıda (05.12.2026)**, ekranlar https://wafextr.xyz'de canlı veriyle açılıyor.
+   **Uçtan uca denendi (05.12.2026, canlı):** telefonla talep (Test Müşteri / 42 TST 001) → net fiyat cevabı (1.500 ₺) → mesaj →
+   randevu (7 Aralık sabah, Pazar kapalı görünüyor) → Randevular'da "Geldi" → iş emri 2026-0002 ("Kabul", şikâyet talepten) →
+   talep "İş emrine döndü". Randevu ayarları ekranı açılıyor (değiştirilmedi). Konsol temiz. Test kayıtları canlıda bırakıldı.
+   Küçük not: randevu seçiminde kapalı gün düğmelerinin erişilebilirlik etiketi "(dolu)" diyor, "(kapalı)" olmalı.
+   Müşteri tarafı (uygulamadan talep, cevabı kabul, medya yükleme) mobil uygulamayla (Plan 5) denenecek.
+4. **Şifremi unuttum / şifre değiştir** yok: 05.12.2026'da sahip şifresi SQL Editor'den elle yenilendi. Panele kurtarma
+   (`resetPasswordForEmail` → `/sifre-yenile`) ve Ayarlar'a şifre değiştirme eklenmeli.
+5. APK'yı canlı adresle yeniden derle (`npm run build` → `npx.cmd cap sync android`; `.env.local`'da `VITE_GENEL_ADRES=https://wafextr.xyz`).
+6. **Ruhsat okuma** — plan: `docs/superpowers/plans/2026-12-03-plan-ruhsat-okuma.md`; kullanıcıdan 2–3 karartılmış ruhsat fotoğrafı bekleniyor.
+7. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
