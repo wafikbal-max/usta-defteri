@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repo, type WorkOrderDetail } from '../../data/repo';
 import { lineNet } from '../../domain/money';
 import type { Kurus, LedgerEntry, PaymentMethod, TemplateKey, WorkOrderItem, WorkOrderStatus } from '../../domain/types';
-import { STATUS_LABELS } from '../../domain/workOrder';
+import { STATUS_LABELS, sonTeklifKarari } from '../../domain/workOrder';
 import { useQuery } from '../../hooks/useQuery';
 import { buildTemplateVars, useWhatsApp } from '../../hooks/useWhatsApp';
 import { formatDateTime, formatMoney, parseMoney } from '../../lib/format';
@@ -137,6 +137,7 @@ export function WorkOrderDetailScreen() {
   };
 
   const suggestion = suggestedMessage(d);
+  const karar = sonTeklifKarari(wo.status, d.quotes);
 
   return (
     <Screen title={`İş emri ${wo.no}`} subtitle={formatDateTime(wo.createdAt)} back action={<Button small onClick={() => navigate(`/is-emri/${wo.id}/fis`)}>Fiş</Button>}>
@@ -183,6 +184,14 @@ export function WorkOrderDetailScreen() {
         {delivered && wo.deliveredAt && (
           <div className={s.small} style={{ textAlign: 'center', marginTop: 4 }}>
             {formatDateTime(wo.deliveredAt)} tarihinde teslim edildi
+          </div>
+        )}
+        {karar && (
+          <div className={`${s.kararSatiri} ${karar.karar === 'onaylandi' ? s.kararOnay : s.kararRet}`}>
+            {karar.karar === 'onaylandi' ? '✓ Müşteri onayladı' : '✕ Müşteri reddetti'}
+            <span className={s.kararAlt}>
+              {formatDateTime(karar.tarih)} · {karar.yol === 'usta' ? 'usta işaretledi' : 'bağlantıdan'}
+            </span>
           </div>
         )}
         {!delivered && !pendingQuote && wo.status !== 'hazir' && (
