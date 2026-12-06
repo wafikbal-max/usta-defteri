@@ -2,6 +2,7 @@
  * Kasa: günlük görünüm, gider, gün sonu.
  */
 import { expectedCash, summarizeDay } from '../../domain/cash';
+import { donemOzeti, kasaToplamlari } from '../../domain/kasaDonemi';
 import { customerBalance } from '../../domain/ledger';
 import { stockLevel, stockQtyMap } from '../../domain/stock';
 import type { CashEntry, DayClose, ID } from '../../domain/types';
@@ -20,7 +21,9 @@ function sumPositiveBalances<T extends { kind: 'borc' | 'odeme'; amount: number 
   return total;
 }
 
-export function cashRepo(ctx: Ctx): Pick<Repo, 'getCashDay' | 'addExpense' | 'deleteCashEntry' | 'closeDay' | 'isDayClosed'> {
+const GUN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function cashRepo(ctx: Ctx): Pick<Repo, 'getCashDay' | 'kasaDonemi' | 'addExpense' | 'deleteCashEntry' | 'closeDay' | 'isDayClosed'> {
   const { db, write, rw, ensureShop, base, mustGet } = ctx;
 
   return {
@@ -56,6 +59,16 @@ export function cashRepo(ctx: Ctx): Pick<Repo, 'getCashDay' | 'addExpense' | 'de
         supplierDebt: sumPositiveBalances(supplierEntries, (e) => e.supplierId),
         criticalStock,
       };
+    },
+
+    async kasaDonemi(baslangic, bitis) {
+      if (!GUN.test(bitis) || (baslangic !== null && (!GUN.test(baslangic) || baslangic > bitis))) throw new RepoError('Tarih hatalı.');
+      const cash = await db.cashEntries.toArray();
+      const secilen = cash.filter((e) => {
+        const k = dayKey(e.date);
+        return k <= bitis && (baslangic === null || k >= baslangic);
+      });
+      return { baslangic, bitis, ...donemOzeti(kasaToplamlari(secilen)) };
     },
 
     addExpense: (input) =>

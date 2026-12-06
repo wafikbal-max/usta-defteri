@@ -10,6 +10,7 @@
  * Böylece bileşenler kendi başına tablo birleştirmez, toplam hesaplamaz.
  */
 import type { DaySummary } from '../domain/cash';
+import type { DonemOzeti } from '../domain/kasaDonemi';
 import type { Totals } from '../domain/money';
 import type { Profit } from '../domain/profit';
 import type { Receipt } from '../domain/receipt';
@@ -322,6 +323,12 @@ export interface CashDayView {
   criticalStock: number; // azalan + eksideki stok kalemi sayısı
 }
 
+/** Hafta / ay / tüm zamanlar kasa özeti (hareket listesi gelmez, yalnız toplamlar) */
+export interface KasaDonemiView extends DonemOzeti {
+  baslangic: string | null; // null: en baştan
+  bitis: string;
+}
+
 export interface ExpenseInput {
   amount: Kurus;
   method: PaymentMethod;
@@ -467,6 +474,8 @@ export interface Repo {
 
   // Kasa
   getCashDay(date: string): Promise<CashDayView>;
+  /** Gün aralığının kasa toplamları (iki uç dahil); başlangıç null ise en baştan */
+  kasaDonemi(baslangic: string | null, bitis: string): Promise<KasaDonemiView>;
   addExpense(input: ExpenseInput): Promise<CashEntry>;
   /** Sadece elle girilmiş giderler silinebilir */
   deleteCashEntry(cashEntryId: ID): Promise<void>;

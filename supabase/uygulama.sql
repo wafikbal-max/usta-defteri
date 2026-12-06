@@ -1595,6 +1595,25 @@ begin
                        where y.q < 0 or y.q < y.min_miktar));
 end $$;
 
+-- Hafta / ay / tüm zamanlar kasa özeti: hareketler indirilmez, yön + yöntem + kategoriye göre toplamlar döner
+-- (istemci domain donemOzeti ile özeti kurar). Günler İstanbul saatine göre, iki uç dahil; p_baslangic null = en baştan.
+create or replace function kasa_donemi(p_dukkan uuid, p_baslangic date, p_bitis date) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+begin
+  if not dukkan_uyesi_mi(p_dukkan) then raise exception 'yetki_yok'; end if;
+  if not kasa_gorebilir_mi(p_dukkan) then raise exception 'kasa_yetkisi_yok'; end if;
+  if p_bitis is null or p_baslangic > p_bitis then raise exception 'tarih_gecersiz'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('direction', t.yon, 'method', t.yontem, 'category', t.kategori,
+                                        'amount', t.toplam, 'count', t.adet))
+      from (select k.yon, k.yontem, k.kategori, sum(k.tutar)::bigint as toplam, count(*)::int as adet
+              from kasa_hareketleri k
+             where k.dukkan_id = p_dukkan
+               and istanbul_gunu(k.tarih) <= p_bitis
+               and (p_baslangic is null or istanbul_gunu(k.tarih) >= p_baslangic)
+             group by k.yon, k.yontem, k.kategori) t), '[]'::jsonb);
+end $$;
+
 -- Elle gider: kasa çıkışı. Tahsilat müşteriden ödeme alınarak girilir. Kasa yetkisi ister.
 -- p_bilgi: {amount, method, category, description, date?}
 create or replace function gider_ekle(p_dukkan uuid, p_bilgi jsonb) returns jsonb

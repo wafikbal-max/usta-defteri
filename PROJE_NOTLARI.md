@@ -43,6 +43,9 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   dükkân açma/abonelik Supabase'den yapılır; dükkâna bağlı olmayan hesap girişte "Bu hesap bir dükkâna bağlı değil" görür.
   Usta hesaplarında başkasına ait alan adı kullanılmaz (sıfırlama postası o alan adının sahibine gider); öneri
   `<dükkân kodu>@wafextr.xyz` + Cloudflare Email Routing ile yöneticinin postasına iletme.
+- **06.12.2026** — **Kasa dönem özeti**: Kasa ekranında Gün / Hafta (pazartesi–pazar) / Ay / Tümü seçimi. Hafta, ay ve tümünde
+  hareketler indirilmez; sunucu `kasa_donemi` yön + yöntem + kategoriye göre toplamları döner (kota dostu). Hareket listesi ve
+  gün sonu yalnız "Gün"de.
 
 ## Açık sorular
 

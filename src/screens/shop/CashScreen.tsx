@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { repo, type CashDayView, type CashEntryView } from '../../data/repo';
+import { repo, type CashDayView, type CashEntryView, type KasaDonemiView } from '../../data/repo';
+import { donemAraligi, donemBasligi, donemKaydir, sonrakiDonemVarMi, type Donem } from '../../domain/kasaDonemi';
 import { CASH_CATEGORY_LABELS, type CashCategory, type PaymentMethod } from '../../domain/types';
 import { useYetki } from '../../giris/yetki';
 import { useClosedDayGuard } from '../../hooks/useClosedDayGuard';
@@ -38,8 +39,123 @@ export function CashScreen() {
   return <CashDay />;
 }
 
+const DONEMLER: { value: Donem; label: string }[] = [
+  { value: 'gun', label: 'Gün' },
+  { value: 'hafta', label: 'Hafta' },
+  { value: 'ay', label: 'Ay' },
+  { value: 'tumu', label: 'Tümü' },
+];
+
+const DONE_METNI: Record<Exclude<Donem, 'gun'>, string> = { hafta: 'Bu haftaya dön', ay: 'Bu aya dön', tumu: '' };
+
+/** Gün / hafta / ay / tüm zamanlar seçimi; gün kendi ekranını, diğerleri dönem özetini gösterir */
 function CashDay() {
+  const [donem, setDonem] = useState<Donem>('gun');
   const [date, setDate] = useState(dayKey());
+  return (
+    <ShopLayout>
+      <Segmented label="Kasa dönemi" value={donem} onChange={setDonem} options={DONEMLER} />
+      {donem === 'gun' ? <GunGorunumu date={date} setDate={setDate} /> : <DonemGorunumu donem={donem} date={date} setDate={setDate} />}
+    </ShopLayout>
+  );
+}
+
+function DonemGorunumu({ donem, date, setDate }: { donem: Exclude<Donem, 'gun'>; date: string; setDate: (d: string) => void }) {
+  const today = dayKey();
+  const { baslangic, bitis } = donemAraligi(donem, date, today);
+  const { data: view, loading } = useQuery(() => repo.kasaDonemi(baslangic, bitis), [baslangic, bitis]);
+  const buDonem = donemAraligi(donem, today, today).baslangic === baslangic;
+
+  return (
+    <>
+      {donem === 'tumu' ? (
+        <div className={s.dayLabel}>
+          <div className={s.dayTitle}>Tüm zamanlar</div>
+        </div>
+      ) : (
+        <div className={s.dayNav}>
+          <button type="button" className={s.dayBtn} onClick={() => setDate(donemKaydir(donem, date, -1))} aria-label="Önceki dönem">
+            ‹
+          </button>
+          <div className={s.dayLabel}>
+            <div className={s.dayTitle}>{donemBasligi(donem, date)}</div>
+            {!buDonem && (
+              <div className={ss.small}>
+                <button type="button" onClick={() => setDate(today)} style={{ border: 0, background: 'none', color: 'var(--blue)', fontWeight: 600, padding: '4px', minHeight: 32 }}>
+                  {DONE_METNI[donem]}
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className={s.dayBtn}
+            onClick={() => setDate(donemKaydir(donem, date, 1))}
+            disabled={!sonrakiDonemVarMi(donem, date, today)}
+            aria-label="Sonraki dönem"
+          >
+            ›
+          </button>
+        </div>
+      )}
+
+      {loading && !view ? <Loading /> : view ? <DonemOzetKartlari view={view} /> : null}
+    </>
+  );
+}
+
+function DonemOzetKartlari({ view }: { view: KasaDonemiView }) {
+  const { summary } = view;
+  return (
+    <>
+      <div className={s.cards}>
+        <div className={s.statCard}>
+          <span className={s.statLabel}>Tahsilat</span>
+          <span className={`${s.statValue} ${s.green}`}>{formatMoney(summary.income)}</span>
+        </div>
+        <div className={s.statCard}>
+          <span className={s.statLabel}>Gider</span>
+          <span className={`${s.statValue} ${s.red}`}>{formatMoney(summary.expense)}</span>
+        </div>
+        <div className={`${s.statCard} ${s.cardWide}`}>
+          <span className={s.statLabel}>Net</span>
+          <span className={`${s.statValue} ${s.big} ${summary.net < 0 ? s.red : ''}`}>{formatMoney(summary.net)}</span>
+        </div>
+      </div>
+
+      <Section title="Ödeme yöntemine göre">
+        <Card>
+          <div className={s.methods}>
+            <span />
+            <span className={s.head}>Giriş</span>
+            <span className={s.head}>Çıkış</span>
+            {(Object.keys(METHOD_LABELS) as PaymentMethod[]).map((m) => (
+              <MethodRow key={m} label={METHOD_LABELS[m]} income={summary.byMethod[m].income} expense={summary.byMethod[m].expense} />
+            ))}
+          </div>
+        </Card>
+      </Section>
+
+      <Section title="Giderler">
+        <Card>
+          {view.giderler.length === 0 && <div className={ss.muted}>Bu dönemde gider yok.</div>}
+          {view.giderler.map((g) => (
+            <div key={g.category} className={ss.totalRow}>
+              <span>{CASH_CATEGORY_LABELS[g.category]}</span>
+              <span className={`num ${s.red}`} style={{ fontWeight: 700 }}>
+                {formatMoney(g.amount)}
+              </span>
+            </div>
+          ))}
+        </Card>
+      </Section>
+
+      <div className={ss.small}>{view.hareketSayisi} kasa hareketi. Hareketlerin tek tek listesi için “Gün”e geçin.</div>
+    </>
+  );
+}
+
+function GunGorunumu({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const today = dayKey();
   const { data: view, loading } = useQuery(() => repo.getCashDay(date), [date]);
   const [expenseOpen, setExpenseOpen] = useState(false);
@@ -58,7 +174,7 @@ function CashDay() {
   };
 
   return (
-    <ShopLayout>
+    <>
       {/* Gün seçimi */}
       <div className={s.dayNav}>
         <button type="button" className={s.dayBtn} onClick={() => setDate(addDays(date, -1))} aria-label="Önceki gün">
@@ -163,7 +279,7 @@ function CashDay() {
           <DayCloseSheet open={closeOpen} onClose={() => setCloseOpen(false)} view={view} />
         </>
       ) : null}
-    </ShopLayout>
+    </>
   );
 }
 

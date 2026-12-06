@@ -207,6 +207,42 @@ export function stokKasaSozlesmesi(yeni: () => Promise<Repo>): void {
     });
   });
 
+  describe('kasa dönemi', () => {
+    const at = (key: string, h: number) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d, h).toISOString();
+    };
+
+    it('aralıktaki hareketleri toplar, dışındakileri saymaz', async () => {
+      const { wo } = await setup();
+      const d0 = addDays(today(), -10);
+      const d1 = addDays(today(), -3);
+      await repo.addPayment({ customerId: wo.customerId, amount: 100000, method: 'nakit', date: at(d0, 10) });
+      await repo.addPayment({ customerId: wo.customerId, amount: 40000, method: 'kart', date: at(d1, 10) });
+      await repo.addExpense({ amount: 20000, method: 'nakit', category: 'kira', description: '', date: at(d1, 11) });
+      await repo.addExpense({ amount: 5000, method: 'nakit', category: 'yemek_cay', description: '', date: at(today(), 9) });
+
+      const son = await repo.kasaDonemi(addDays(today(), -5), today());
+      expect(son.summary.income).toBe(40000);
+      expect(son.summary.expense).toBe(25000);
+      expect(son.summary.net).toBe(15000);
+      expect(son.summary.byMethod.kart.income).toBe(40000);
+      expect(son.giderler).toEqual([
+        { category: 'kira', amount: 20000 },
+        { category: 'yemek_cay', amount: 5000 },
+      ]);
+      expect(son.hareketSayisi).toBe(3);
+
+      const tum = await repo.kasaDonemi(null, today());
+      expect(tum.summary.income).toBe(140000);
+      expect(tum.summary.expense).toBe(25000);
+    });
+
+    it('başlangıç bitişten sonraysa hata', async () => {
+      await expect(repo.kasaDonemi(today(), addDays(today(), -1))).rejects.toThrow('Tarih hatalı.');
+    });
+  });
+
   describe('iş emri kârı', () => {
     it('stoktan, dışarıdan ve işçilik karışık', async () => {
       const { wo, filter, supplier } = await setup();

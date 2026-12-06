@@ -5,6 +5,7 @@
  * Kasa yetkisi olmayan çalışan: stok listesi gelir (alış fiyatı 0), kasa ve parçacı hareketleri `Kasa yetkiniz yok.` der.
  */
 import { summarizeEntries } from '../../domain/cash';
+import { donemOzeti, type KasaToplami } from '../../domain/kasaDonemi';
 import { stockLevel } from '../../domain/stock';
 import type { CashEntry, DayClose, StockItem, StockMovement, Supplier, SupplierEntry } from '../../domain/types';
 import { CASH_CATEGORY_LABELS } from '../../domain/types';
@@ -33,6 +34,7 @@ export type StokKasaBolumu = Pick<
   | 'saveSupplier'
   | 'paySupplier'
   | 'getCashDay'
+  | 'kasaDonemi'
   | 'addExpense'
   | 'deleteCashEntry'
   | 'closeDay'
@@ -142,6 +144,17 @@ export function stokKasaBolumu(
       const g = await rpc.cagir<KasaGunuJson>('kasa_gunu', { p_dukkan: dukkanId, p_gun: date });
       const entries: CashEntryView[] = g.entries;
       return { ...g, date, summary: summarizeEntries(entries.map((e) => e.entry)) };
+    },
+
+    async kasaDonemi(baslangic, bitis) {
+      gunuDogrula(bitis);
+      if (baslangic !== null) gunuDogrula(baslangic);
+      const toplamlar = await rpc.cagir<KasaToplami[]>('kasa_donemi', {
+        p_dukkan: dukkanId,
+        p_baslangic: baslangic,
+        p_bitis: bitis,
+      });
+      return { baslangic, bitis, ...donemOzeti(toplamlar) };
     },
 
     async addExpense(input) {
