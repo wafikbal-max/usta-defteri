@@ -19,6 +19,7 @@ o.sonuc('m1 doğrudan talep ekleyemez', engellendi(await o.olarak(U.m1, `insert 
 // Bekleyen kayıt sahibi
 const HB = '00000000-0000-0000-0000-0000000000c5';
 await o.kullaniciEkle(HB);
+await o.q(`update auth.users set email = 'm905550000066@musteri.usta-defteri.invalid' where id = $1`, [HB]); // kayıttaki telefon hesaptan gelir
 await o.olarak(HB, `select kendi_kaydini_olustur('OMERUS', 'Yeni Kişi', '905550000066', '42YK66', 'Fiat', 'Doblo') as id`);
 const bekAracId = (await o.q(`select id from araclar where plaka = '42YK66'`))[0].id;
 const bt = await o.olarak(HB, `select talep_olustur($1, $2, 'ariza', 'Klima çalışmıyor') as id`, [D.A, bekAracId]);

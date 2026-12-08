@@ -37,5 +37,6 @@ export function talepRepoyuAyarla(r: TalepRepo | null): void {
 }
 
 export * from './types';
-export type { Calisan, CalisanDaveti, HesapRepo, UretilenDavet } from './hesap';
+export type { AktarimGirdisi, AktarimSonucu, Calisan, CalisanDaveti, HesapRepo, UretilenDavet } from './hesap';
+export { AKTARIM_PARCASI } from './hesap';
 export type * from './talep';

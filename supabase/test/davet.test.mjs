@@ -62,6 +62,7 @@ const sAgorur = await o.olarak(U.sahipA, 'select id from musteriler where id = $
 o.sonuc('sahipA, m1\'in B\'deki kaydını göremez', engellendi(sAgorur), JSON.stringify(sAgorur));
 
 // Kendi kendine kayıt
+await o.q(`update auth.users set email = 'm905550000001@musteri.usta-defteri.invalid' where id = $1`, [H.kendi]); // kayıttaki telefon hesaptan gelir
 const kk = await o.olarak(H.kendi, `select kendi_kaydini_olustur('OMERUS', 'Ahmet Y.', '905550000001', '42ABC999', 'Opel', 'Astra') as id`);
 const bekleyen = kk.rows?.[0]?.id;
 o.sonuc('bilinen telefonla kendi kaydı yeni bekleyen kayıt açar', !!bekleyen, JSON.stringify(kk));
@@ -71,7 +72,7 @@ const gecmis = await o.olarak(H.kendi, 'select id from musteriler where id = $1'
 o.sonuc('bekleyen hesap eski müşterinin kaydını göremez', engellendi(gecmis));
 const bk = await o.olarak(H.kendi, 'select count(*)::int as n from bekleyen_kayitlarim()');
 o.sonuc('bekleyen_kayitlarim() bekleyen kaydı döner', bk.rows?.[0]?.n === 1, JSON.stringify(bk));
-const yanlisKod = await o.olarak(H.kendi, `select kendi_kaydini_olustur('YOKYOK', 'X', '905550000077', '42AB1', 'X', 'Y') as id`);
+const yanlisKod = await o.olarak(H.kendi, `select kendi_kaydini_olustur('YOKYOK', 'Xx', '905550000077', '42AB1', 'X', 'Y') as id`);
 o.sonuc('yanlış dükkân kodu → dukkan_bulunamadi', /dukkan_bulunamadi/.test(yanlisKod.hata ?? ''), JSON.stringify(yanlisKod));
 
 o.sonuc('müşteri kaydı onaylayamaz', !!(await o.olarak(U.m2, 'select kaydi_onayla($1, $2)', [bekleyen, M.m1A])).hata);
@@ -86,6 +87,7 @@ o.sonuc('bekleyenin yeni aracı mevcut kayda taşındı', yeniArac.length === 1)
 // Birleştirmeden onay
 const H2 = '00000000-0000-0000-0000-0000000000c6';
 await o.kullaniciEkle(H2);
+await o.q(`update auth.users set email = 'm905550000055@musteri.usta-defteri.invalid' where id = $1`, [H2]); // kayıttaki telefon hesaptan gelir
 const kk2 = (await o.olarak(H2, `select kendi_kaydini_olustur('OMERUS', 'Zeynep', '905550000055', '42ZY55', 'Kia', 'Rio') as id`)).rows?.[0]?.id;
 const onay = await o.olarak(U.sahipA, 'select kaydi_onayla($1) as id', [kk2]);
 o.sonuc('birleştirmesiz onay kaydı aktifleştirir', onay.rows?.[0]?.id === kk2 && (await o.olarak(H2, 'select id from musteriler')).rows?.length === 1, JSON.stringify(onay));

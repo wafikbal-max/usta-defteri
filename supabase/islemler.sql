@@ -53,31 +53,7 @@ begin
   return v_musteri;
 end $$;
 
--- Giriş yapmış kullanıcı, dükkân koduyla kendini kaydeder (usta onaylayana kadar bekler)
-create or replace function kendi_kaydini_olustur(p_dukkan_kodu text, p_ad text, p_telefon text,
-                                                 p_plaka text, p_marka text, p_model text) returns uuid
-  language plpgsql security definer set search_path = public as $$
-declare v_dukkan uuid; v_musteri uuid; v_arac uuid; v_plaka text := upper(regexp_replace(coalesce(p_plaka, ''), '\s', '', 'g'));
-begin
-  if auth.uid() is null then raise exception 'giris_gerekli'; end if;
-  select id into v_dukkan from dukkanlar where kod = upper(p_dukkan_kodu);
-  if v_dukkan is null then raise exception 'dukkan_bulunamadi'; end if;
-  select id into v_musteri from musteriler where dukkan_id = v_dukkan and hesap_id = auth.uid() and kayit_durumu = 'onay_bekliyor';
-  if v_musteri is not null then return v_musteri; end if;
-  insert into musteriler (dukkan_id, ad, telefon, hesap_id, kayit_durumu)
-    values (v_dukkan, p_ad, p_telefon, auth.uid(), 'onay_bekliyor') returning id into v_musteri;
-  if v_plaka <> '' then
-    if exists (select 1 from araclar where dukkan_id = v_dukkan and plaka = v_plaka) then
-      -- Plaka dükkânda kayıtlı: araca erişim verilmez, usta birleştirirken görür
-      update musteriler set not_metni = 'Kayıtta belirtilen plaka: ' || v_plaka || ' (dükkânda kayıtlı araç)' where id = v_musteri;
-    else
-      insert into araclar (dukkan_id, plaka, marka, model, guncel_sahip_id)
-        values (v_dukkan, v_plaka, p_marka, p_model, v_musteri) returning id into v_arac;
-      insert into arac_sahiplikleri (dukkan_id, arac_id, musteri_id) values (v_dukkan, v_arac, v_musteri);
-    end if;
-  end if;
-  return v_musteri;
-end $$;
+-- Kendi kendine kayıt (kendi_kaydini_olustur ve yardımcıları): kayit.sql
 
 -- Üye çağırır: bekleyen kaydı aktifleştirir ya da mevcut bir kayıtla birleştirir
 create or replace function kaydi_onayla(p_bekleyen uuid, p_birlestir uuid default null) returns uuid

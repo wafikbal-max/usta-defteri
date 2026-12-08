@@ -100,6 +100,7 @@ o.sonuc('10.000. iş emri numarası kesilmez', (await o.q('select sonraki_is_emr
 // I12: bekleyen kayıt randevu isteyemez
 const HB = '00000000-0000-0000-0000-0000000000c4';
 await o.kullaniciEkle(HB);
+await o.q(`update auth.users set email = 'm905550000103@musteri.usta-defteri.invalid' where id = $1`, [HB]); // kayıttaki telefon hesaptan gelir
 await o.olarak(HB, `select kendi_kaydini_olustur('OMERUS', 'Bekleyen', '905550000103', '42BK103', 'Fiat', 'Linea')`);
 const bArac = (await o.q(`select id from araclar where plaka = '42BK103'`))[0].id;
 o.sonuc('bekleyen kayıt randevu isteyemez', !!(await o.olarak(HB, `select randevu_iste($1, $2, $3::date, 'ogle') as id`, [D.A, bArac, G])).hata);

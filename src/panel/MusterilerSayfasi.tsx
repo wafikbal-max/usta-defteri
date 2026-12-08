@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { repo, type AppStatus, type CustomerQuery } from '../data/repo';
+import { hesapRepo, repo, type AppStatus, type CustomerQuery } from '../data/repo';
+import { useYetki } from '../giris/yetki';
 import { formatMoney, formatShortDate } from '../lib/format';
 import { formatPhone } from '../lib/phone';
 import { Button } from '../ui/Button';
@@ -26,14 +27,19 @@ export function MusterilerSayfasi() {
     [ara, suzgec],
   );
   const ac = (id: string) => navigate(`/musteri/${id}`);
+  const yetki = useYetki();
+  const aktarabilir = !!hesapRepo && !yetki.demo && yetki.rol === 'sahip';
 
   return (
     <Screen
       title="Müşteriler"
       action={
-        <Button variant="primary" onClick={() => setYeniAcik(true)}>
-          + Yeni müşteri
-        </Button>
+        <div className={s.ustDugmeler}>
+          {aktarabilir && <Button onClick={() => navigate('/musteriler/aktar')}>Eski kayıtları aktar</Button>}
+          <Button variant="primary" onClick={() => setYeniAcik(true)}>
+            + Yeni müşteri
+          </Button>
+        </div>
       }
     >
       <div className={s.araclar}>

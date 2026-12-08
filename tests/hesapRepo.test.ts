@@ -42,4 +42,22 @@ describe('HesapRepo (Supabase, PGlite)', () => {
     await expect(h.calisanDavetEt({ ad: 'X', eposta: 'kotu', kasaGorur: false })).rejects.toThrow('E-posta geçersiz.');
     await expect(h.calisanDavetEt({ ad: 'X', eposta: `test${0}@yok.test`, kasaGorur: false })).resolves.toBeTruthy();
   });
+
+  it('sahip eski kayıtları aktarır; çalışan aktaramaz; tekrar aktarım mükerrer açmaz', async () => {
+    const { rpc, repo, dukkanId } = await yeniDukkanRepo(o);
+    const h = createHesapRepo(rpc, dukkanId);
+    const girdi = [
+      { kod: 'CR900001', ad: 'Aktarılan Kişi', telefon: '905559000001', adres: null, il: 'Konya', ilce: null, not: null,
+        araclar: [{ plaka: '42AK901', marka: 'Fiat', model: 'Doblo', yil: 2015, yakit: 'dizel', renk: null, sasiNo: null }] },
+    ];
+    expect(await h.eskiKayitlariAktar(girdi)).toEqual({ yeniMusteri: 1, mevcutMusteri: 0, yeniArac: 1, atlanan: [] });
+    expect(await h.eskiKayitlariAktar(girdi)).toEqual({ yeniMusteri: 0, mevcutMusteri: 1, yeniArac: 0, atlanan: [] });
+    const bulunan = await repo.findCustomerByPhone('0555 900 00 01');
+    expect(bulunan?.name).toBe('Aktarılan Kişi');
+
+    const calisan = await yeniDukkanRepo(o, { rol: 'calisan' });
+    await o.q(`insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol) values ($1, $2, 'calisan')`, [dukkanId, calisan.kullaniciId]);
+    const hc = createHesapRepo(pgliteRpc(o, calisan.kullaniciId), dukkanId);
+    await expect(hc.eskiKayitlariAktar(girdi)).rejects.toThrow('Bu işlem için yetkiniz yok.');
+  });
 });

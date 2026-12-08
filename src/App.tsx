@@ -21,6 +21,7 @@ import { OturumSaglayici, useOturum } from './giris/oturum';
 import { useGenisEkran } from './hooks/useGenisEkran';
 import { IsEmirleriSayfasi } from './panel/IsEmirleriSayfasi';
 import { MusterilerSayfasi } from './panel/MusterilerSayfasi';
+import { EskiKayitAktarma } from './panel/EskiKayitAktarma';
 import { AraclarSayfasi } from './panel/AraclarSayfasi';
 import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
 import { TaleplerSayfasi } from './panel/TaleplerSayfasi';
@@ -62,6 +63,7 @@ export function App() {
             <Route path="/randevular" element={<RandevularSayfasi />} />
             <Route path="/ayarlar/randevu" element={<RandevuAyarlariSayfasi />} />
             <Route path="/musteriler" element={<MusterilerSayfasi />} />
+            <Route path="/musteriler/aktar" element={<EskiKayitAktarma />} />
             <Route path="/musteri/:id" element={<MusteriDetaySayfasi davetDugmesi={(d) => <DavetDugmesi customer={d.customer} />} />} />
             <Route path="/araclar" element={<GenisDar genis={<AraclarSayfasi />} dar={<VehiclesScreen />} />} />
             <Route path="/veresiye" element={<CreditScreen />} />

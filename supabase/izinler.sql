@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → izinler (dokuzu da).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → izinler (hepsi).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -76,3 +76,8 @@ revoke execute on function j_randevu(randevular) from authenticated;
 revoke execute on function talep_dukkan_okunmamis_mi(talepler) from authenticated;
 revoke execute on function talep_randevularini_kapat(uuid, uuid, uuid) from authenticated;
 revoke execute on function j_randevu_satiri(randevular, dukkan_ayarlari) from authenticated;
+-- Kendi kendine kayıt (kayit.sql): hesap açma ve kayıt yazma yalnız Edge Function kendi-kaydol (service_role)
+revoke execute on function hesap_telefonu(uuid) from authenticated;
+revoke execute on function kendi_kaydi_yaz(uuid, text, text, text, text, text) from authenticated;
+revoke execute on function dukkan_kodu_var_mi(text) from authenticated;
+revoke execute on function kendi_kaydi_ac(uuid, text, text, text) from authenticated;
