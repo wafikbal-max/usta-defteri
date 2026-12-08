@@ -51,8 +51,18 @@ function formuDoldur(c?: Customer): Form {
   };
 }
 
+/** Ad, telefon ve WhatsApp dışında dolu bir alan var mı? (Varsa "Diğer bilgiler" açık gelir.) */
+export function ekBilgiVarMi(c?: Customer): boolean {
+  if (!c) return false;
+  return Boolean(
+    c.phone2 || c.birthday || c.address || c.city || c.district || c.kind === 'firma' || c.companyTitle ||
+      c.taxOffice || c.taxNo || c.source || c.sourceNote || c.note || c.kvkkConsentAt || c.campaignConsentAt,
+  );
+}
+
 /**
- * Detaylı müşteri formu (yeni ya da düzenleme). İzin kutuları: işaretlenince o anın tarihi,
+ * Müşteri formu (yeni ya da düzenleme). Önce yalnız ad, telefon ve WhatsApp görünür; geri kalanı
+ * "Diğer bilgiler" altında katlıdır. İzin kutuları: işaretlenince o anın tarihi,
  * kaldırılınca null gönderilir; önceden işaretli kutu dokunulmadıysa eski tarih korunur.
  */
 export function MusteriFormu({
@@ -69,11 +79,15 @@ export function MusteriFormu({
   const [f, setF] = useState<Form>(() => formuDoldur(musteri));
   const [mukerrer, setMukerrer] = useState<Customer | null>(null);
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [detayAcik, setDetayAcik] = useState(() => ekBilgiVarMi(musteri));
   const run = useAction();
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((o) => ({ ...o, [k]: v }));
 
   useEffect(() => {
-    if (open) setF(formuDoldur(musteri));
+    if (open) {
+      setF(formuDoldur(musteri));
+      setDetayAcik(ekBilgiVarMi(musteri));
+    }
   }, [open, musteri]);
 
   // Mükerrer telefon uyarısı (yazmayı bitirince bir kez sorulur)
@@ -135,7 +149,6 @@ export function MusteriFormu({
         </Button>
       }
     >
-      <h3 className={s.formBaslik}>Kişi</h3>
       <Field label="Ad soyad">
         <TextInput value={f.name} onChange={(e) => set('name', e.target.value)} autoComplete="off" />
       </Field>
@@ -150,81 +163,91 @@ export function MusteriFormu({
       <CheckRow checked={f.whatsappConsent} onChange={(v) => set('whatsappConsent', v)}>
         WhatsApp bu numarada
       </CheckRow>
-      <Field label="İkinci telefon (isteğe bağlı)">
-        <TextInput value={f.phone2} onChange={(e) => set('phone2', e.target.value)} inputMode="tel" />
-      </Field>
-      <Field label="Doğum günü (isteğe bağlı)">
-        <TextInput type="date" value={f.birthday} onChange={(e) => set('birthday', e.target.value)} />
-      </Field>
 
-      <h3 className={s.formBaslik}>Adres</h3>
-      <Field label="Adres">
-        <TextInput value={f.address} onChange={(e) => set('address', e.target.value)} />
-      </Field>
-      <div className={s.ikili}>
-        <Field label="İl">
-          <TextInput value={f.city} onChange={(e) => set('city', e.target.value)} />
-        </Field>
-        <Field label="İlçe">
-          <TextInput value={f.district} onChange={(e) => set('district', e.target.value)} />
-        </Field>
-      </div>
-
-      <h3 className={s.formBaslik}>Bireysel / firma</h3>
-      <Segmented
-        label="Müşteri türü"
-        value={f.kind}
-        onChange={(v) => set('kind', v)}
-        options={[
-          { value: 'bireysel', label: 'Bireysel' },
-          { value: 'firma', label: 'Firma' },
-        ]}
-      />
-      {f.kind === 'firma' && (
+      {!detayAcik ? (
+        <Button variant="ghost" block onClick={() => setDetayAcik(true)}>
+          + Diğer bilgiler (adres, firma, not…)
+        </Button>
+      ) : (
         <>
-          <Field label="Unvan">
-            <TextInput value={f.companyTitle} onChange={(e) => set('companyTitle', e.target.value)} />
+          <h3 className={s.formBaslik}>Diğer bilgiler</h3>
+          <Field label="İkinci telefon (isteğe bağlı)">
+            <TextInput value={f.phone2} onChange={(e) => set('phone2', e.target.value)} inputMode="tel" />
+          </Field>
+          <Field label="Doğum günü (isteğe bağlı)">
+            <TextInput type="date" value={f.birthday} onChange={(e) => set('birthday', e.target.value)} />
+          </Field>
+
+          <h3 className={s.formBaslik}>Adres</h3>
+          <Field label="Adres">
+            <TextInput value={f.address} onChange={(e) => set('address', e.target.value)} />
           </Field>
           <div className={s.ikili}>
-            <Field label="Vergi dairesi">
-              <TextInput value={f.taxOffice} onChange={(e) => set('taxOffice', e.target.value)} />
+            <Field label="İl">
+              <TextInput value={f.city} onChange={(e) => set('city', e.target.value)} />
             </Field>
-            <Field label="Vergi no">
-              <TextInput value={f.taxNo} onChange={(e) => set('taxNo', e.target.value)} inputMode="numeric" />
+            <Field label="İlçe">
+              <TextInput value={f.district} onChange={(e) => set('district', e.target.value)} />
             </Field>
           </div>
+
+          <h3 className={s.formBaslik}>Bireysel / firma</h3>
+          <Segmented
+            label="Müşteri türü"
+            value={f.kind}
+            onChange={(v) => set('kind', v)}
+            options={[
+              { value: 'bireysel', label: 'Bireysel' },
+              { value: 'firma', label: 'Firma' },
+            ]}
+          />
+          {f.kind === 'firma' && (
+            <>
+              <Field label="Unvan">
+                <TextInput value={f.companyTitle} onChange={(e) => set('companyTitle', e.target.value)} />
+              </Field>
+              <div className={s.ikili}>
+                <Field label="Vergi dairesi">
+                  <TextInput value={f.taxOffice} onChange={(e) => set('taxOffice', e.target.value)} />
+                </Field>
+                <Field label="Vergi no">
+                  <TextInput value={f.taxNo} onChange={(e) => set('taxNo', e.target.value)} inputMode="numeric" />
+                </Field>
+              </div>
+            </>
+          )}
+
+          <h3 className={s.formBaslik}>Bizi nereden buldu?</h3>
+          <Field label="Kaynak">
+            <Select value={f.source} onChange={(e) => set('source', e.target.value as CustomerSource | '')}>
+              <option value="">Seçilmedi</option>
+              {(Object.keys(CUSTOMER_SOURCE_LABELS) as CustomerSource[]).map((k) => (
+                <option key={k} value={k}>
+                  {CUSTOMER_SOURCE_LABELS[k]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {f.source && (
+            <Field label={f.source === 'tavsiye' ? 'Kim önerdi?' : 'Not'}>
+              <TextInput value={f.sourceNote} onChange={(e) => set('sourceNote', e.target.value)} />
+            </Field>
+          )}
+
+          <h3 className={s.formBaslik}>İzinler</h3>
+          <CheckRow checked={f.kvkk} onChange={(v) => set('kvkk', v)}>
+            KVKK açık rızası alındı
+          </CheckRow>
+          <CheckRow checked={f.kampanya} onChange={(v) => set('kampanya', v)}>
+            Kampanya bildirimi izni var
+          </CheckRow>
+
+          <h3 className={s.formBaslik}>Not</h3>
+          <Field label="Not">
+            <TextArea value={f.note} onChange={(e) => set('note', e.target.value)} rows={3} />
+          </Field>
         </>
       )}
-
-      <h3 className={s.formBaslik}>Bizi nereden buldu?</h3>
-      <Field label="Kaynak">
-        <Select value={f.source} onChange={(e) => set('source', e.target.value as CustomerSource | '')}>
-          <option value="">Seçilmedi</option>
-          {(Object.keys(CUSTOMER_SOURCE_LABELS) as CustomerSource[]).map((k) => (
-            <option key={k} value={k}>
-              {CUSTOMER_SOURCE_LABELS[k]}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {f.source && (
-        <Field label={f.source === 'tavsiye' ? 'Kim önerdi?' : 'Not'}>
-          <TextInput value={f.sourceNote} onChange={(e) => set('sourceNote', e.target.value)} />
-        </Field>
-      )}
-
-      <h3 className={s.formBaslik}>İzinler</h3>
-      <CheckRow checked={f.kvkk} onChange={(v) => set('kvkk', v)}>
-        KVKK açık rızası alındı
-      </CheckRow>
-      <CheckRow checked={f.kampanya} onChange={(v) => set('kampanya', v)}>
-        Kampanya bildirimi izni var
-      </CheckRow>
-
-      <h3 className={s.formBaslik}>Not</h3>
-      <Field label="Not">
-        <TextArea value={f.note} onChange={(e) => set('note', e.target.value)} rows={3} />
-      </Field>
     </BottomSheet>
   );
 }
