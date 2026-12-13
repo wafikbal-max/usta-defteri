@@ -1,23 +1,17 @@
 import { useNavigate } from 'react-router-dom';
-import { Button, WhatsAppIcon } from '../ui/Button';
-import dugme from '../ui/Button.module.css';
+import { WhatsAppIcon } from '../ui/Button';
+import { AcilisSahnesi } from './bolumler/AcilisSahnesi';
+import { Gecis } from './bolumler/Gecis';
+import { GunHikayesi } from './bolumler/GunHikayesi';
+import { Karsilastirma } from './bolumler/Karsilastirma';
+import { Ozellikler } from './bolumler/Ozellikler';
+import { SikSorulanlar } from './bolumler/SikSorulanlar';
+import { TeklifDenemesi } from './bolumler/TeklifDenemesi';
+import { KAPANIS } from './icerik';
 import { demoWhatsAppLinki, ILETISIM, type Iletisim, telefonLinki } from './iletisim';
-import { TakipMaketi } from './TakipMaketi';
 import s from './tanitim.module.css';
 
-const ozellikler = [
-  ['İş emri ve teklif', 'Yapılacak işleri yazın, teklifi müşterinizin onayına gönderin.'],
-  ['Veresiye ve kasa', 'Kimden ne kadar alacağınız olduğunu ve günün tahsilatını görün.'],
-  ['Stok ve parçacı', 'Raftaki parçaları ve parçacılara olan borcunuzu takip edin.'],
-  ['Müşteri uygulaması', 'Müşteriniz aracını takip etsin, randevu alsın ve bakım hatırlatması alsın.'],
-];
-
-const adimlar = [
-  ['Görüşelim', 'Dükkânınızın işleyişini konuşalım, uygulamayı birlikte deneyelim.'],
-  ['Eski kayıtlarınızı aktaralım', 'Progratik gibi programlardaki kayıtlarınızı Usta Defteri’ne taşıyalım.'],
-  ['Kullanmaya başlayın', 'İlk iş emrinizi açın ve takip bağlantısını müşterinizle paylaşın.'],
-];
-
+/** wafextr.xyz'yi giriş yapmadan açan web ziyaretçisine Usta Defteri'nin tanıtımı. */
 export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim }) {
   const git = useNavigate();
   const demo = demoWhatsAppLinki(iletisim);
@@ -25,49 +19,63 @@ export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim })
 
   return (
     <div className={s.sayfa}>
-      <header className={s.serit}>
-        <strong className={s.marka}><img src="/icon.svg" alt="" /> Usta Defteri</strong>
-        <Button variant="primary" onClick={() => git('/giris')}>Usta girişi</Button>
+      <a className={s.atla} href="#icerik">İçeriğe geç</a>
+      <header className={s.ust}>
+        <div className={s.kap}>
+          <span className={s.marka}>
+            <img src="/icon.svg" alt="" width="36" height="36" />
+            Usta Defteri
+          </span>
+          <nav className={s.gezinti} aria-label="Sayfa bölümleri">
+            <a href="#gun-hikayesi">Nasıl çalışır</a>
+            <a href="#dene">Deneyin</a>
+            <a href="#ozellikler">Özellikler</a>
+            <a href="#sss">Sorular</a>
+          </nav>
+          <button type="button" className={`${s.dugme} ${s.birincil} ${s.girisDugmesi}`} onClick={() => git('/giris')}>
+            Usta girişi
+          </button>
+        </div>
       </header>
-      <main>
-        <section className={s.giris}>
-          <h1>Dükkânınızın defteri, <span>müşterinize kendi uygulamanız</span></h1>
-          <p>İş emri, veresiye, stok ve kasa tek yerde. Müşteriniz arabasının durumunu telefonundan görür.</p>
-          {demo && (
-            <a className={`${dugme.btn} ${dugme.whatsapp} ${s.demo}`} href={demo}>
-              <WhatsAppIcon /> Demo isteyin
-            </a>
-          )}
-        </section>
-        <section>
-          <h2>Neler yapabilirsiniz</h2>
-          <div className={s.kartlar}>
-            {ozellikler.map(([baslik, metin]) => (
-              <article key={baslik}><h3>{baslik}</h3><p>{metin}</p></article>
-            ))}
+
+      <main id="icerik" className={s.kap}>
+        <AcilisSahnesi demo={demo} />
+        <GunHikayesi />
+        <TeklifDenemesi />
+        <Karsilastirma />
+        <Ozellikler />
+        <Gecis />
+        <SikSorulanlar />
+
+        <section className={s.kapanis} aria-labelledby="kapanis-baslik">
+          <h2 id="kapanis-baslik" className={s.kapanisBaslik}>{KAPANIS.baslik}</h2>
+          <p className={s.bolumAlt}>{KAPANIS.metin}</p>
+          <div className={s.kapanisEylem}>
+            {demo && (
+              <a className={`${s.dugme} ${s.whatsapp}`} href={demo}>
+                <WhatsAppIcon /> Demo isteyin
+              </a>
+            )}
+            <button type="button" className={`${s.dugme} ${demo ? s.ikincil : s.birincil}`} onClick={() => git('/giris')}>
+              Hesabınız varsa giriş yapın
+            </button>
           </div>
-        </section>
-        <section className={s.takip}>
-          <div>
-            <h2>Müşteriniz arabasını takip eder</h2>
-            <p>Gönderdiğiniz bağlantıyı açan müşteriniz, tamirin hangi aşamada olduğunu telefonundan görür.</p>
-          </div>
-          <TakipMaketi />
-        </section>
-        <section>
-          <h2>Nasıl başlanır</h2>
-          <ol className={s.adimlar}>
-            {adimlar.map(([baslik, metin]) => (
-              <li key={baslik}><h3>{baslik}</h3><p>{metin}</p></li>
-            ))}
-          </ol>
         </section>
       </main>
-      <footer className={s.serit}>
-        <small>© {new Date().getFullYear()} {iletisim.sirketAdi}</small>
-        {demo && <a href={demo}>WhatsApp</a>}
-        {telefon && <a href={telefon}>+{iletisim.telefon}</a>}
-        {iletisim.eposta && <a href={`mailto:${iletisim.eposta}`}>{iletisim.eposta}</a>}
+
+      <footer className={s.alt}>
+        <div className={s.kap}>
+          <span className={s.marka}>
+            <img src="/icon.svg" alt="" width="24" height="24" />
+            {iletisim.sirketAdi}
+          </span>
+          <span className={s.iletisim}>
+            {demo && <a href={demo}>WhatsApp</a>}
+            {telefon && <a href={telefon}>+{iletisim.telefon}</a>}
+            {iletisim.eposta && <a href={`mailto:${iletisim.eposta}`}>{iletisim.eposta}</a>}
+          </span>
+          <small>© {new Date().getFullYear()} {iletisim.sirketAdi}</small>
+        </div>
       </footer>
     </div>
   );

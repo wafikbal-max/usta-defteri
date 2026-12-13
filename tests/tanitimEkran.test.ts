@@ -15,7 +15,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const baslik = { level: 1, name: /Dükkânınızın defteri/ };
+const baslik = { level: 1, name: /müşteriniz arabasını telefondan izlesin/i };
 const bos = { sirketAdi: 'X', whatsapp: '', telefon: '', eposta: '' };
 
 it('web ana sayfasında oturumsuz ziyaretçi tanıtımı görür', async () => {
@@ -46,21 +46,23 @@ it.each([
 it('WhatsApp yoksa Demo düğmesi yok', () => {
   render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim: bos })));
   expect(screen.queryByText('Demo isteyin')).toBeNull();
-  expect(screen.queryAllByRole('link')).toHaveLength(0);
+  // Sayfa içi bağlantılar ("Nasıl çalışır?") kalır; dışarı giden iletişim bağlantısı olmaz
+  const disari = screen.queryAllByRole('link').filter((a) => /^(https?:|tel:|mailto:)/.test(a.getAttribute('href') ?? ''));
+  expect(disari).toHaveLength(0);
 });
 
 it('WhatsApp varsa Demo bağlantısı hazır mesaj içerir', () => {
   const iletisim = { ...bos, whatsapp: '905550000000' };
   render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim })));
-  expect(screen.getByRole('link', { name: /Demo isteyin/ }).getAttribute('href'))
+  expect(screen.getAllByRole('link', { name: /Demo isteyin/ })[0].getAttribute('href'))
     .toMatch(/^https:\/\/wa\.me\/905550000000\?text=Merhaba/);
 });
 
-it('dört özellik kartı, takip örneği ve üç adım görünür', () => {
+it('bütün bölümler ve Yakında etiketleri görünür', () => {
   render(h(MemoryRouter, null, h(TanitimSayfasi, {})));
-  for (const name of ['İş emri ve teklif', 'Veresiye ve kasa', 'Stok ve parçacı', 'Müşteri uygulaması',
-    'Görüşelim', 'Eski kayıtlarınızı aktaralım', 'Kullanmaya başlayın']) {
-    screen.getByRole('heading', { name });
+  for (const name of ['Bir araç, bir gün', 'Teklifi kendiniz onaylayın', 'Kâğıt defter mi, Usta Defteri mi?',
+    'Neler yapabilirsiniz', 'Eski programınızdan geçiş', 'Sık sorulanlar']) {
+    screen.getByRole('heading', { level: 2, name });
   }
-  screen.getByLabelText('Örnek takip ekranı');
+  expect(screen.getAllByText('Yakında')).toHaveLength(4);
 });

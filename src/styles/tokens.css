@@ -41,6 +41,9 @@
   --plate-bg: #ffffff;
   --plate-text: #0d0d0d;
   --plate-border: #0d0d0d;
+  --renkli-zemin-yazi: #ffffff; /* mavi/yeşil dolu düğme üstündeki yazı */
+  --cihaz: #1b1f27; /* tanıtımdaki telefon maketinin çerçevesi */
+  --cihaz-golge: rgba(16, 24, 40, 0.32);
 
   --radius: 14px;
   --radius-sm: 10px;
@@ -76,6 +79,8 @@
 
     --plate-bg: #f4f4f4;
     --plate-border: #000;
+    --cihaz: #05070a;
+    --cihaz-golge: rgba(0, 0, 0, 0.6);
 
     color-scheme: dark;
   }
@@ -105,6 +110,8 @@
 
   --plate-bg: #f4f4f4;
   --plate-border: #000;
+  --cihaz: #05070a;
+  --cihaz-golge: rgba(0, 0, 0, 0.6);
 
   color-scheme: dark;
 }

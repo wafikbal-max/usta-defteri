@@ -1,0 +1,144 @@
+.giris {
+  max-width: 44rem;
+}
+
+.basliklar {
+  display: none;
+}
+
+.liste {
+  position: relative;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Saat noktalarını birleştiren dikey çizgi */
+.liste::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 67px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--border) 0 6px, transparent 6px 11px);
+}
+
+.adim {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 18px 0;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.adim[data-gorundu='false'] {
+  opacity: 0.5;
+  transform: translateY(8px);
+}
+
+.zaman {
+  grid-row: span 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.saat {
+  font-size: 22px;
+  color: var(--blue);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.nokta {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+
+.adimBaslik {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.usta p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.musteri {
+  position: relative;
+  max-width: 30rem;
+  margin: 6px 0 0;
+  padding: 10px 14px;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--green-soft);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.gizliEtiket {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .basliklar,
+  .adim {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 40px;
+  }
+
+  .basliklar {
+    margin-top: 36px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .liste {
+    margin-top: 0;
+  }
+
+  .liste::before {
+    left: 87px;
+  }
+
+  .adim {
+    padding: 24px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+
+  .zaman {
+    grid-row: auto;
+  }
+
+  .musteri {
+    margin: 0;
+    align-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adim {
+    transition: none;
+  }
+}
