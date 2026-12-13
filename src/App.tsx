@@ -15,7 +15,7 @@ import { WorkOrdersScreen } from './screens/workOrders/WorkOrdersScreen';
 import { CalisanKatil } from './giris/CalisanKatil';
 import { DukkanSec } from './giris/DukkanSec';
 import { CalisanlarSayfasi } from './panel/CalisanlarSayfasi';
-import { GirisEkrani } from './giris/GirisEkrani';
+import { GirissizEkran } from './giris/GirissizEkran';
 import { MusteriBekleme } from './giris/MusteriBekleme';
 import { OturumSaglayici, useOturum } from './giris/oturum';
 import { useGenisEkran } from './hooks/useGenisEkran';
@@ -99,7 +99,7 @@ function OturumKapisi() {
     case 'musteri':
       return <MusteriBekleme kayitlar={oturum.kayitlar} />;
     case 'girissiz':
-      return <GirisEkrani uyari={oturum.uyari} oturumVar={oturum.oturumVar} />;
+      return <GirissizEkran uyari={oturum.uyari} oturumVar={oturum.oturumVar} />;
   }
 }
 

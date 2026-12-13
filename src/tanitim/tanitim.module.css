@@ -1,0 +1,119 @@
+.sayfa {
+  --ara: calc(var(--tap) / 2);
+  max-width: calc(2 * var(--max-w) + 3 * var(--tap));
+  margin: auto;
+  padding-inline: var(--radius);
+}
+
+.serit, .marka, .serit a {
+  display: flex;
+  align-items: center;
+  gap: var(--radius-sm);
+  min-height: var(--tap);
+}
+
+.serit {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.marka img { width: var(--tap); }
+.sayfa footer { border-top: thin solid var(--border); }
+.sayfa small { margin-right: auto; }
+.sayfa section { margin-bottom: var(--tap); }
+.sayfa h2 { margin-bottom: var(--ara); text-wrap: balance; }
+.sayfa p { margin: var(--radius) 0 0; color: var(--muted); line-height: 1.6; }
+
+.giris {
+  text-align: center;
+  padding: var(--tap) var(--radius);
+  background: linear-gradient(var(--blue-soft), var(--surface));
+  border-radius: var(--ara);
+}
+
+.giris h1 {
+  font-size: clamp(1.8rem, 5vw, 3.5rem);
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+.giris span { display: block; color: var(--blue-strong); }
+.giris p { max-width: var(--max-w); margin: var(--ara) auto 0; }
+.demo { margin-top: var(--ara); text-decoration: none; }
+
+.kartlar, .adimlar, .takip, .telefon {
+  display: grid;
+  gap: var(--radius);
+}
+
+.kartlar article, .telefon {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--ara);
+}
+
+.kartlar h3 { color: var(--blue-strong); }
+.takip {
+  margin-top: var(--tap);
+  padding: var(--ara);
+  align-items: center;
+  background: var(--blue-soft);
+  border-radius: var(--ara);
+}
+
+.telefon {
+  justify-items: center;
+  margin: auto;
+  width: min(100%, calc(6 * var(--tap)));
+  border: calc(var(--radius-sm) / 2) solid var(--plate-border);
+  border-radius: var(--ara);
+}
+
+.telefon > span:last-child { color: var(--green); }
+.durum {
+  width: 100%;
+  text-align: center;
+  font-weight: 700;
+  color: var(--blue-strong);
+}
+
+.durum progress {
+  display: block;
+  width: 100%;
+  margin-top: var(--radius-sm);
+  accent-color: var(--blue);
+}
+
+.adimlar {
+  padding: 0;
+  list-style: none;
+  counter-reset: adim;
+  gap: var(--ara);
+}
+
+.adimlar li::before {
+  counter-increment: adim;
+  content: counter(adim);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-bottom: var(--radius);
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue-strong);
+  font-weight: 800;
+}
+
+@media (min-width: 768px) {
+  .kartlar, .takip { grid-template-columns: repeat(2, 1fr); }
+  .takip { padding: var(--tap); }
+  .adimlar { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .kartlar { grid-template-columns: repeat(4, 1fr); }
+}
