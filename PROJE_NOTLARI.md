@@ -4,6 +4,8 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
 
 ## Kararlar
 
+- 03.12.2026 — Ruhsat okuma v1'e alındı. Uygulama içi kamera ve cihazda ML Kit kullanılacak (Android, ileride iOS). Sahip bilgileri ayrıştırılmaz, fotoğraf saklanmaz.
+
 - **23.11.2026** — İlk sürüm: PWA + Capacitor APK, veri cihazda (Dexie). Aşama 1 (iş emri, veresiye) ve aşama 2 (stok, parçacı, kasa) bitti.
 - **26.11.2026** — Ustayla (Ömer Usta, Konya) görüşüldü; istekler `gorusme/OZET.md`'de.
 - **26.11.2026** — Sistem **çok dükkânlı** olacak: ilk müşteri Ömer Usta, başka dükkânlara da satılacak.
@@ -43,14 +45,56 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   dükkân açma/abonelik Supabase'den yapılır; dükkâna bağlı olmayan hesap girişte "Bu hesap bir dükkâna bağlı değil" görür.
   Usta hesaplarında başkasına ait alan adı kullanılmaz (sıfırlama postası o alan adının sahibine gider); öneri
   `<dükkân kodu>@wafextr.xyz` + Cloudflare Email Routing ile yöneticinin postasına iletme.
+- **06.12.2026** — Ustanın eski programı **Progratik**. Cari listesi CSV olarak alınabiliyor (1.675 kart; kart başına bir araç, plaka ve
+  araç bilgisi kart adında). Dökümün biçim sorunları: Türkçe karakter kodlaması bozuk, başlık bir sütun kaymış, virgüllü alanlar
+  tırnaksız, bazı satırlar bölünmüş. Hepsi aktarımda otomatik düzeltilecek.
+- **06.12.2026** — **Eksik bilgili müşteriler olduğu gibi alınır** (kullanıcı kararı): 885 kartta telefon, 441 kartta ad yok.
+  Müşteri tekrar gelince eksikler birlikte doldurulur; panel eksik bilgiyi uyarı olarak gösterir. Bunun için müşteri telefonu
+  **isteğe bağlı** olacak (telefonsuz müşteriye davet gönderilemez). Bakiyelerin taşınması ve TC no ustaya sorulunca karara bağlanacak
+  (`gorusme/SORULAR.md`).
+- **09.12.2026** — Progratik aktarımı **iki turda** (kullanıcı kararı): ilk tur yalnız geçerli cep numarası olan kartlar
+  (döküm: 1.673 kart → 622 müşteri, 663 araç; aynı numara = tek müşteri, araçları altında). Telefon zorunlu kalır; telefonsuz
+  kartlar (995) ikinci turda, telefon isteğe bağlı olunca. Adsız karta "Adsız müşteri – PLAKA", aynı numarada farklı adlar
+  varsa en sık geçen ad, diğerleri nota. Mükerrer önleme: kart kodu (`musteriler.aktarim_kodu`) + telefon; plaka dükkânda varsa araç atlanır.
 - **06.12.2026** — **Kasa dönem özeti**: Kasa ekranında Gün / Hafta (pazartesi–pazar) / Ay / Tümü seçimi. Hafta, ay ve tümünde
   hareketler indirilmez; sunucu `kasa_donemi` yön + yöntem + kategoriye göre toplamları döner (kota dostu). Hareket listesi ve
   gün sonu yalnız "Gün"de.
+- **13.12.2026** — wafextr.xyz'de giriş yapmamış web ziyaretçisine **tanıtım sayfası** (uygulama içinde, yaklaşım A); Android'de gösterilmez, panel/takip adresleri değişmedi. İletişim bilgileri `src/tanitim/iletisim.ts`'de yer tutucu, kullanıcı verecek.
+- **14.12.2026** — Tanıtım sayfası v2: iki ekranlı açılış, "bir araç bir gün", teklif denemesi; yapılmamış özellikler "Yakında" etiketiyle (doğruluk kuralı `src/tanitim/icerik.ts` testlerinde). El yazısı notlar için Caveat yazı tipi yerel (`public/fonts`).
+- **17.12.2026** — Ürünün adı **wafmobil** oldu (kullanıcı kararı). Telefonda görünen ad, PWA, sekme başlığı ve uygulama metinleri
+  değişti; paket kimliği `app.ustadefteri` ve IndexedDB adı `usta-defteri` **bilerek aynı kaldı** (değişirse kurulu uygulama güncellenemez / cihazdaki veri kaybolur).
+- **17.12.2026** — Ruhsat okuma (Android) yazıldı (Codex, `ruhsat-okuma` dalı). Alan kodları resmi düzene göre; gerçek ruhsatla ve
+  gerçek cihazda henüz denenmedi. iOS projesi eklendi (`ios/`, CocoaPods, iOS 15.5); derleme Mac + Xcode ister.
+- **17.12.2026** — Açılış animasyonu ve bildirim sesi (marka paketi "06 Uygulama"): telefon uygulaması soğuk açılınca
+  `public/giris/wafmobil_intro.mp4` bir kez oynar (web sitesinde yok); sessiz mod/rahatsız etmeyin → sessiz, hareket azaltma
+  veya video hatası → `wafmobil_static.png`. Açılış ekranları lacivert (#0E1D39). Bildirim sesi Android kanalı
+  `wafmobil_bildirim` (res/raw) ve iOS paket kaynağı olarak hazır; **uygulamada henüz bildirim gönderen kod yok**
+  (yerel/push eklentisi + Firebase/APNs kurulumu ayrı iş). Kanal sesi sonradan değişmez: ses değişirse yeni kanal kimliği.
+- **17.12.2026** — Bakım ve muayene takibi (tasarım: `docs/superpowers/specs/2026-12-17-bakim-muayene-takibi-design.md`): araç başına
+  bakım kaydı (`bakimlar`), "Yaklaşanlar" listesi, elle WhatsApp hatırlatması (`hatirlatmalar`). Otomatik bildirim yok (Firebase ile gelecek).
+  Canlıya: `supabase/bakim.sql` → `izinler.sql`. Cihaz veritabanı sürüm 4.
+- **17.12.2026** — Codex incelemesi (bakım + ruhsat): bakım silme yalnız sahip; km tahmini sunucu ve cihazda aynı kural
+  (`arac_km_ozeti` ↔ `tahminiKm`), araç kaydının km'si yalnız alt sınır; formdaki km tahmin değil gerçek okuma. **Ertelenenler:**
+  (1) ruhsatta sahip adının OCR başlığı kaçarsa marka/model alanına düşme riski — gerçek ruhsat fotoğraflarıyla geometrik
+  dışlama yapılacak (usta zaten "Kontrol edin" ekranında görüp seçiyor, kendiliğinden kaydedilmez);
+  (2) ~~`araclar_uye_guncelle` iki dükkâna üye kullanıcının aracın `dukkan_id`'sini değiştirmesine izin veriyordu~~ — **kapatıldı
+  17.12.2026:** `guvenlik.sql`'de `dukkan_id`'si olan bütün tablolara `a_dukkan_degismez` tetikleyicisi (`dukkan_degistirilemez`;
+  service_role dahil kimse taşıyamaz, bakim.sql kendi tablolarına bağlar), test `supabase/test/dukkan-degismez.test.mjs`;
+  (3) Bugün/Araçlar sayacı için hafif bir sayım RPC'si (şimdilik yalnız gerçekten yaklaşan araçlar indiriliyor).
 
 ## Açık sorular
 
 - **İsim:** "ServisDefteri" adında bir rakip var; "Usta Defteri" adı kalacak mı?
 - **Fiyat:** abonelik; tutar Salih abiyle görüşülünce netleşecek.
+
+## Fikirler (ileride)
+
+- **Özellik aç/kapat (17.12.2026, kullanıcının fikri):** uygulamaya zamanla çok özellik eklenecek, ama amaç basit ve herkesin
+  kullanabileceği bir uygulama olmak. Bu yüzden her dükkân kullanmadığı özellikleri kapatabilmeli; kapalı özellik menüde ve
+  ekranlarda görünmez. Kararı dükkân sahibi (usta / sanayideki patron) verir: istediği özelliği ekler, istemediğini çıkarır.
+  Yapı esnek olmalı. Böylece özellik çoğalsa da basitlik ve sadelikten ayrılmayız. Şimdilik yalnız not; tasarımı sonra yapılacak.
+- **Ana ilke (unutulmayacak):** her yeni özellikte önce "bu uygulamayı karmaşıklaştırıyor mu?" diye sorulur. Yeni özellik
+  mümkünse kapatılabilir olur; temel ekranlar sade kalır.
 
 ## Canlı ortam
 
@@ -72,6 +116,10 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   Canlıda görüldü (05.12.2026): giriş, Bugün sayaçları, Talepler, Randevular ekranları; `/takip/…` doğrudan açılıyor; konsol temiz.
 
 ## Sıradaki iş
+
+**Bekleyen (06.12.2026): Ödeme sözü ve bildirimi.** Tasarım onaylandı: `docs/superpowers/specs/2026-12-06-odeme-sozu-bildirimi-design.md`.
+Plan yazıldı, **kullanıcı henüz onaylamadı ve yürütme yolunu seçmedi** (öneri: bu oturumda sırayla, sonda tek bağımsız inceleme):
+`docs/superpowers/plans/2026-12-06-odeme-sozu-bildirimi.md`. Kod yazılmadı. Firebase hesabı kullanıcı tarafından açılacak.
 
 Plan 2 uçtan uca denendi (27.11.2026): usta girişi, araç, iş emri (2026-0001), kalem/KDV, teklif, girişsiz takip linki ve onay,
 tek işlemde teslim + borç + ödeme, kasa, davet kodu deneme sınırı (6. denemede 429) canlıda çalışıyor.
@@ -98,5 +146,11 @@ Test kayıtları canlıda BIRAKILDI (kullanıcı kararı): araç 42 TST 001, "Te
 4. **Şifremi unuttum / şifre değiştir** yok: 05.12.2026'da sahip şifresi SQL Editor'den elle yenilendi. Panele kurtarma
    (`resetPasswordForEmail` → `/sifre-yenile`) ve Ayarlar'a şifre değiştirme eklenmeli.
 5. APK'yı canlı adresle yeniden derle (`npm run build` → `npx.cmd cap sync android`; `.env.local`'da `VITE_GENEL_ADRES=https://wafextr.xyz`).
-6. **Ruhsat okuma** — plan: `docs/superpowers/plans/2026-12-03-plan-ruhsat-okuma.md`; kullanıcıdan 2–3 karartılmış ruhsat fotoğrafı bekleniyor.
-7. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
+6. **Ruhsat okuma** — Görev 1–4 yazıldı (`ruhsat-okuma` dalı). Kalan: 2–3 karartılmış ruhsat fotoğrafıyla alan tablosunu doğrulamak,
+   Android cihazda uçtan uca deneme, Mac'te iOS derlemesi.
+7. **Bakım ve muayene takibi** — yazıldı (`ruhsat-okuma` dalı). Canlıya almak için `bakim.sql` ve `izinler.sql` SQL Editor'de çalıştırılır.
+8. Müşteri davet koduyla ilk giriş mobil uygulamada (Plan 5) gerçek telefonla denenecek.
+9. **Progratik'ten aktarma** — 1. tur (telefonu olanlar) yazıldı: Müşteriler → "Eski kayıtları aktar" (yalnız sahip),
+   `src/domain/progratik.ts`, `src/lib/tabloOku.ts`, `supabase/aktarim.sql`. Canlıya: `aktarim.sql` → `izinler.sql` çalıştırılır,
+   önce boş deneme dükkânında denenir. 2. tur (telefonsuz kartlar): plandaki Görev 1–3 (telefon isteğe bağlı + eksik bilgi uyarısı).
+   Ustaya sorulacaklar: `gorusme/SORULAR.md`.

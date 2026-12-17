@@ -11,6 +11,8 @@ import { Plate, PlateInput } from '../../ui/Plate';
 import { StatusChip } from '../../ui/Status';
 import s from '../screens.module.css';
 import { AddVehicleSheet } from './AddVehicleSheet';
+import { useYaklasanSayisi } from '../yaklasanlar/YaklasanlarSayfasi';
+import b from './bakim.module.css';
 
 /** Araçlar: plaka/isim araması + araç listesi */
 export function VehiclesScreen() {
@@ -19,6 +21,7 @@ export function VehiclesScreen() {
   const [search, setSearch] = useState('');
   const [addPlate, setAddPlate] = useState<string | null>(null);
   const canli = supabase !== null;
+  const yaklasan = useYaklasanSayisi();
 
   const { data: shop } = useQuery(() => repo.getShop(), []);
   const { data: vehicles, loading } = useQuery(() => repo.listVehicles(search), [search]);
@@ -44,6 +47,16 @@ export function VehiclesScreen() {
         placeholder="Plaka ya da isim"
         aria-label="Plaka ya da müşteri adı ile ara"
       />
+
+      {yaklasan.toplam > 0 && !search && (
+        <button type="button" className={`${b.serit} ${yaklasan.gecti ? b.seritKirmizi : ''}`} onClick={() => navigate('/yaklasanlar')}>
+          <span>
+            <strong>{yaklasan.toplam} araçta</strong> muayene, sigorta ya da bakım yaklaşıyor
+            {yaklasan.gecti > 0 && ` (${yaklasan.gecti} araçta süre geçmiş)`}
+          </span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
 
       {showAdd && (
         <div className={s.addPlate}>

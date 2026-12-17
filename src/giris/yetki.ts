@@ -26,6 +26,7 @@ const MENU: (MenuOgesi & { kasa?: true; sahip?: true; bulut?: true })[] = [
   { yol: '/is-emirleri', etiket: 'İş emirleri', ikon: 'is', esles: ['/is-emirleri', '/is-emri'] },
   { yol: '/musteriler', etiket: 'Müşteriler', ikon: 'musteri', esles: ['/musteriler', '/musteri'] },
   { yol: '/araclar', etiket: 'Araçlar', ikon: 'arac', esles: ['/araclar', '/arac'] },
+  { yol: '/yaklasanlar', etiket: 'Yaklaşanlar', ikon: 'yaklasan', esles: ['/yaklasanlar'] },
   { yol: '/veresiye', etiket: 'Veresiye', ikon: 'veresiye', esles: ['/veresiye'] },
   { yol: '/dukkan/stok', etiket: 'Stok', ikon: 'stok', esles: ['/dukkan/stok'] },
   { yol: '/dukkan/parcacilar', etiket: 'Parçacılar', ikon: 'parcaci', esles: ['/dukkan/parcacilar', '/dukkan/parcaci'] },

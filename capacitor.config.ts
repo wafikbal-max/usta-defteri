@@ -7,8 +7,12 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'app.ustadefteri',
-  appName: 'Usta Defteri',
+  appName: 'wafmobil',
   webDir: 'dist',
+  // Kamera verisi ve OCR yanıtları hata ayıklama günlüğüne de girmesin (Android ve iOS).
+  loggingBehavior: 'none',
+  // WebView zemini: açılış ekranından giriş animasyonuna geçerken beyaz/siyah parlama olmasın (marka laciverti)
+  backgroundColor: '#0E1D39',
   android: {
     // Sayfa https://localhost adresinden açılır; IndexedDB ve Web Share için güvenli bağlam
     allowMixedContent: false,

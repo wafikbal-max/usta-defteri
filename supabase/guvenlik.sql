@@ -297,6 +297,33 @@ do $$ declare t text; begin
 end $$;
 
 -- =====================================================================
+-- Kayıt dükkân değiştiremez (Codex incelemesi 17.12.2026): iki dükkâna üye bir kullanıcı UPDATE politikasıyla
+-- bir kaydın dukkan_id'sini öbür dükkânına çeviremesin; yoksa ona bağlı eski kayıtlar yeni dükkâna sızar.
+-- Kimseye ayrıcalık yok (service_role ve SQL Editor dahil); taşıma gerekirse bilinçli olarak tetikleyici kapatılır.
+-- dukkan_id'si olan bütün tablolara bağlanır; sonradan tablo ekleyen dosya (bakim.sql) kendi tablolarına bağlar.
+-- Tetikleyici adı "a_" ile başlar: aynı anda çalışan tetikleyiciler ada göre sıralanır, bu en önce çalışıp açık hata kodunu verir
+-- (yoksa ayni_dukkan_denetimi "dukkan_uyusmazligi" ile önce yakalar, bağlı alanı boş kayıtta hiç yakalamaz).
+-- =====================================================================
+create or replace function dukkan_degismez() returns trigger
+  language plpgsql set search_path = public as $$
+begin
+  if new.dukkan_id is distinct from old.dukkan_id then
+    raise exception 'dukkan_degistirilemez';
+  end if;
+  return new;
+end $$;
+revoke execute on function dukkan_degismez() from public, anon, authenticated;
+
+do $$ declare t text; begin
+  for t in select c.table_name from information_schema.columns c
+            join information_schema.tables tb on tb.table_schema = c.table_schema and tb.table_name = c.table_name
+           where c.table_schema = 'public' and c.column_name = 'dukkan_id' and tb.table_type = 'BASE TABLE' loop
+    execute format('drop trigger if exists a_dukkan_degismez on %I', t);
+    execute format('create trigger a_dukkan_degismez before update on %I for each row execute function dukkan_degismez()', t);
+  end loop;
+end $$;
+
+-- =====================================================================
 -- Realtime yayını (tekrar çalışınca hata vermez)
 -- =====================================================================
 do $$ declare t text; begin

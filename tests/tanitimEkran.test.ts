@@ -60,7 +60,7 @@ it('WhatsApp varsa Demo bağlantısı hazır mesaj içerir', () => {
 
 it('bütün bölümler ve Yakında etiketleri görünür', () => {
   render(h(MemoryRouter, null, h(TanitimSayfasi, {})));
-  for (const name of ['Bir araç, bir gün', 'Teklifi kendiniz onaylayın', 'Kâğıt defter mi, Usta Defteri mi?',
+  for (const name of ['Bir araç, bir gün', 'Teklifi kendiniz onaylayın', 'Kâğıt defter mi, wafmobil mi?',
     'Neler yapabilirsiniz', 'Eski programınızdan geçiş', 'Sık sorulanlar']) {
     screen.getByRole('heading', { level: 2, name });
   }

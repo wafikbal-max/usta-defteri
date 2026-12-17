@@ -1,4 +1,5 @@
 import Dexie, { type Table, type Transaction } from 'dexie';
+import type { Bakim, Hatirlatma } from '../../domain/bakim';
 import { LEGACY_TEMPLATE_BODIES, DEFAULT_TEMPLATES } from '../defaultTemplates';
 import type {
   ApprovalRecord,
@@ -57,11 +58,18 @@ const SCHEMA_V2 = {
 };
 
 /** 3. aşama: durum geçmişi, müşteri takip bağlantısı, teklif onay kaydı */
-const SCHEMA_V3 = {
+export const SCHEMA_V3 = {
   ...SCHEMA_V2,
   statusLogs: 'id, workOrderId, changedAt',
   trackingLinks: 'id, &token, workOrderId',
   approvalRecords: 'id, quoteId, workOrderId',
+};
+
+/** 4. aşama: bakım kayıtları ve müşteriye gönderilen hatırlatmalar */
+const SCHEMA_V4 = {
+  ...SCHEMA_V3,
+  bakimlar: 'id, aracId, yapilanTarih',
+  hatirlatmalar: 'id, aracId, &[aracId+konu+hedef]',
 };
 
 export class UstaDB extends Dexie {
@@ -85,12 +93,16 @@ export class UstaDB extends Dexie {
   declare statusLogs: Table<WorkOrderStatusLog, string>;
   declare trackingLinks: Table<TrackingLink, string>;
   declare approvalRecords: Table<ApprovalRecord, string>;
+  declare bakimlar: Table<Bakim, string>;
+  declare hatirlatmalar: Table<Hatirlatma, string>;
 
   constructor(name = 'usta-defteri') {
     super(name);
     this.version(1).stores(SCHEMA_V1);
     this.version(2).stores(SCHEMA_V2).upgrade(migrateV1toV2);
     this.version(3).stores(SCHEMA_V3).upgrade(migrateV2toV3);
+    // 3 → 4: yalnız iki boş tablo eklenir; mevcut kayıtlara dokunulmaz (veri geçişi yok)
+    this.version(4).stores(SCHEMA_V4);
   }
 
   get allTables() {
@@ -113,6 +125,8 @@ export class UstaDB extends Dexie {
       this.statusLogs,
       this.trackingLinks,
       this.approvalRecords,
+      this.bakimlar,
+      this.hatirlatmalar,
     ];
   }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Açılış (Android 11 ve öncesi): lacivert zemin, ortada logo. Bitmap ortalanır; ekran oranı ne olursa olsun deforme olmaz. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/wafmobil_zemin" />
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/wafmobil_acilis_logo" />
+    </item>
+</layer-list>

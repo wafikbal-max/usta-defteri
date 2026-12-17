@@ -30,7 +30,7 @@ export function PanelKabugu({ rozetler }: { rozetler?: Partial<Record<string, nu
     <div className={s.kabuk}>
       <aside className={s.yan}>
         <div className={s.marka}>
-          <span className={s.markaAd}>{dukkan?.name ?? 'Usta Defteri'}</span>
+          <span className={s.markaAd}>{dukkan?.name ?? 'wafmobil'}</span>
           <span className={s.markaAlt}>{yetki.rol === 'sahip' ? 'Sahip' : 'Çalışan'}</span>
         </div>
         <nav aria-label="Panel menüsü" className={s.menu}>

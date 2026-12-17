@@ -9,6 +9,7 @@
  * Kural: okuma metotları ekranın ihtiyacı olan "görünüm"leri (view) döner.
  * Böylece bileşenler kendi başına tablo birleştirmez, toplam hesaplamaz.
  */
+import type { Bakim, BakimGirdisi, YaklasanSatir } from '../domain/bakim';
 import type { DaySummary } from '../domain/cash';
 import type { DonemOzeti } from '../domain/kasaDonemi';
 import type { Totals } from '../domain/money';
@@ -482,7 +483,18 @@ export interface Repo {
   closeDay(input: DayCloseInput): Promise<DayClose>;
   isDayClosed(date: string): Promise<boolean>;
 
-  // Bakım
+  // Bakım ve muayene takibi
+  /** Aracın bakım kayıtları (yeniden eskiye) */
+  listBakimlar(aracId: ID): Promise<Bakim[]>;
+  /** Seçilen her kalem için bir bakım kaydı (tek işlem); km verilirse aracın km'si de güncellenir */
+  bakimIsle(input: BakimGirdisi): Promise<void>;
+  bakimSil(bakimId: ID): Promise<void>;
+  /** Geçmiş ya da 30 gün / 1.000 km içindeki muayene, sigorta, kasko ve bakımlar */
+  listYaklasanlar(bugun: string): Promise<YaklasanSatir[]>;
+  /** WhatsApp hatırlatması açıldı: aynı dönem için "Hatırlatıldı" görünür */
+  hatirlatmaKaydet(input: { aracId: ID; konu: string; hedef: string }): Promise<void>;
+
+  // Bakım (demo veritabanı)
   loadSeed(): Promise<void>;
   resetAll(): Promise<void>;
 }

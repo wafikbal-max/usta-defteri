@@ -8,7 +8,7 @@ function tarih(iso: string): string {
 
 export function calisanDavetMesaji(g: { dukkanAdi: string; ad: string; kod: string; katilLinki: string; sonKullanma: string }): string {
   return (
-    `Merhaba ${g.ad}, ${g.dukkanAdi} sizi Usta Defteri'ne ekledi.\n` +
+    `Merhaba ${g.ad}, ${g.dukkanAdi} sizi wafmobil'e ekledi.\n` +
     `Katılmak için: ${g.katilLinki}\n` +
     `Davet kodu: ${g.kod}\n` +
     `Kod ${tarih(g.sonKullanma)} tarihine kadar geçerli.`

@@ -7,14 +7,14 @@ export interface Iletisim {
 }
 
 export const ILETISIM: Iletisim = {
-  sirketAdi: 'Usta Defteri',
+  sirketAdi: 'wafmobil',
   whatsapp: '',
   telefon: '',
   eposta: '',
 };
 
 export function demoWhatsAppLinki({ whatsapp }: Iletisim): string | null {
-  const mesaj = encodeURIComponent('Merhaba, Usta Defteri için demo istiyorum.');
+  const mesaj = encodeURIComponent('Merhaba, wafmobil için demo istiyorum.');
   return whatsapp ? `https://wa.me/${whatsapp}?text=${mesaj}` : null;
 }
 

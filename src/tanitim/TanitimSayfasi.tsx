@@ -11,7 +11,7 @@ import { KAPANIS } from './icerik';
 import { demoWhatsAppLinki, ILETISIM, type Iletisim, telefonLinki } from './iletisim';
 import s from './tanitim.module.css';
 
-/** wafextr.xyz'yi giriş yapmadan açan web ziyaretçisine Usta Defteri'nin tanıtımı. */
+/** wafextr.xyz'yi giriş yapmadan açan web ziyaretçisine wafmobil'in tanıtımı. */
 export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim }) {
   const git = useNavigate();
   const demo = demoWhatsAppLinki(iletisim);
@@ -24,7 +24,7 @@ export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim })
         <div className={s.kap}>
           <span className={s.marka}>
             <img src="/icon.svg" alt="" width="36" height="36" />
-            Usta Defteri
+            wafmobil
           </span>
           <nav className={s.gezinti} aria-label="Sayfa bölümleri">
             <a href="#gun-hikayesi">Nasıl çalışır</a>

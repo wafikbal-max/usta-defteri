@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Usta Defteri',
-        short_name: 'Usta Defteri',
+        name: 'wafmobil',
+        short_name: 'wafmobil',
         description: 'Oto sanayi esnafı için iş emri ve veresiye defteri',
         lang: 'tr',
         theme_color: '#1f4fb4',
@@ -28,7 +28,8 @@ export default defineConfig({
         // PDF fontları (public/fonts) ve PDF modülü de önbelleğe girsin: fiş internetsiz de üretilsin
         globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2}'],
         // Tanıtım sayfasının el yazısı fontu yalnız tanıtımda gerekir; panel kullanıcısına önceden indirilmesin
-        globIgnores: ['**/caveat-*.woff2'],
+        // Açılış animasyonu yalnız telefon uygulamasında oynar (dosyalar APK/IPA içinde); web ziyaretçisine indirilmesin
+        globIgnores: ['**/caveat-*.woff2', 'giris/**'],
         // Manrope uygulamayla gelir (@fontsource-variable/manrope, woff2): Google'a istek gitmez, çevrimdışı çalışır.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
@@ -36,6 +37,6 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
   },
 });

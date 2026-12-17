@@ -4,7 +4,9 @@ import { useQuery } from '../../hooks/useQuery';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { Button } from '../../ui/Button';
 import { useAction, useToast } from '../../ui/feedback';
-import { Field, Row, TextInput } from '../../ui/Fields';
+import { Field, Row, Select, TextInput } from '../../ui/Fields';
+import { FUEL_LABELS, type Fuel } from '../../domain/types';
+import { RuhsatKontrol } from './RuhsatKontrol';
 import { PlateInput } from '../../ui/Plate';
 import { CustomerFields, emptyCustomerForm, toCustomerRef, type CustomerFormState } from '../shared/CustomerFields';
 
@@ -29,6 +31,10 @@ export function AddVehicleSheet({
   const [year, setYear] = useState('');
   const [km, setKm] = useState('');
   const [vin, setVin] = useState('');
+  const [engineNo, setEngineNo] = useState('');
+  const [engineSize, setEngineSize] = useState('');
+  const [color, setColor] = useState('');
+  const [fuel, setFuel] = useState('');
   const [customer, setCustomer] = useState<CustomerFormState>(emptyCustomerForm());
 
   useEffect(() => {
@@ -39,6 +45,10 @@ export function AddVehicleSheet({
       setYear('');
       setKm('');
       setVin('');
+      setEngineNo('');
+      setEngineSize('');
+      setColor('');
+      setFuel('');
       setCustomer(emptyCustomerForm());
     }
   }, [open, initialPlate]);
@@ -58,6 +68,10 @@ export function AddVehicleSheet({
         year: year ? Number(year) : undefined,
         km: km ? Number(km.replace(/\D/g, '')) : undefined,
         vin: vin || undefined,
+        engineNo: engineNo || undefined,
+        engineSize: engineSize || undefined,
+        color: color || undefined,
+        fuel: (fuel || undefined) as Fuel | undefined,
         owner,
       });
       createdId = v.id;
@@ -80,6 +94,20 @@ export function AddVehicleSheet({
         </>
       }
     >
+      <RuhsatKontrol
+        mevcut={{ plate, brand, model, year, vin, engineNo, engineSize, color, fuel }}
+        onSec={v => {
+          if (v.plate) setPlate(v.plate);
+          if (v.brand) setBrand(v.brand);
+          if (v.model) setModel(v.model);
+          if (v.year) setYear(v.year);
+          if (v.vin) setVin(v.vin);
+          if (v.engineNo) setEngineNo(v.engineNo);
+          if (v.engineSize) setEngineSize(v.engineSize);
+          if (v.color) setColor(v.color);
+          if (v.fuel) setFuel(v.fuel);
+        }}
+      />
       <Field label="Plaka" group>
         <PlateInput value={plate} onChange={setPlate} size="md" placeholder="34 ABC 123" enterKeyHint="next" />
       </Field>
@@ -102,6 +130,25 @@ export function AddVehicleSheet({
       <Field label="Şasi no (isteğe bağlı)">
         <TextInput value={vin} onChange={(e) => setVin(e.target.value.toLocaleUpperCase('tr-TR'))} autoCapitalize="characters" />
       </Field>
+      <Row>
+        <Field label="Motor no">
+          <TextInput value={engineNo} onChange={e => setEngineNo(e.target.value)} />
+        </Field>
+        <Field label="Motor hacmi">
+          <TextInput value={engineSize} onChange={e => setEngineSize(e.target.value)} />
+        </Field>
+      </Row>
+      <Row>
+        <Field label="Renk">
+          <TextInput value={color} onChange={e => setColor(e.target.value)} />
+        </Field>
+        <Field label="Yakıt">
+          <Select value={fuel} onChange={e => setFuel(e.target.value)}>
+            <option value="">Seçilmedi</option>
+            {Object.entries(FUEL_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+      </Row>
       <CustomerFields value={customer} onChange={setCustomer} customers={customers} />
     </BottomSheet>
   );

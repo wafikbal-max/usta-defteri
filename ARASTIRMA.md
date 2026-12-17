@@ -31,6 +31,23 @@ ustanın istekleriyle ([gorusme/OZET.md](gorusme/OZET.md)) birleştirip kendi si
 | 11 | **Gün sonu özeti.** Kapanışta: kasaya ne girdi, hangi araç hazır, kim onay bekliyor, yarın kim gelecek. | Pitlane | Mevcut gün sonu ekranı + ustaya WhatsApp/bildirim özeti. | Hayır — öneri |
 | 12 | **Sesli yapay zekâ resepsiyonist.** Telefonu yapay zekâ açar, randevu alır. | Tekmetric, AutoLeap, Fullbay | İleri aşama; Türkçe ve maliyet açısından şimdilik değil. | Hayır |
 
+### Gemini ile ikinci bakış (08.12.2026)
+
+Ham çıktı: `docs/arastirma/2026-12-08-gemini-yurtdisi-rakipler.md`. **Dikkat:** fiyatlar "tahmini", kaynakların çoğu
+yalnız ana sayfa adresi; bir kısmı (ör. Karbook, GoMechanic ortaklık sayfası) doğrulanmadı. Fikir kaynağı olarak kullanılır,
+rakam olarak kullanılmaz.
+
+Yukarıdaki tabloyu doğruluyor (DVI, ertelenen iş, canlı durum, sesli not, bakım hatırlatma, Google yorumu). Yeni olanlar:
+- **QR kodlu araç geçmişi:** araca yapıştırılan QR ile yapılan işler görünür (güven unsuru; alıcıya devirde işe yarar).
+- **Parçacıya tek tıkla liste:** "bu aracın ön takımı lazım" mesajı WhatsApp'tan parçacıya gider.
+- **Telefon rehberinden müşteri aktarma** ve **defter fotoğrafından kayıt** (eski kaydı olmayan usta için).
+- **Kabulde "Mevcut hasar fotoğrafları" albümü** yeter; şema üzerinde hasar işaretleme küçük atölye için fazla.
+
+Bizim kararlarımızla çelişenler:
+- Bütün iletişimin WhatsApp API'den geçmesini öneriyor. Otomatik WhatsApp ücretli; kararımız uygulama bildirimi + elle WhatsApp (26.11.2026).
+- "Dakik randevu çalışmaz" diyor. Bizim randevu zaten sabah/öğleden sonra dilimli; bu öneriyle uyumlu.
+- "Küçük atölye stok tutmaz" diyor. Stok modülümüz var ama isteğe bağlı kalmalı; ustaya sorulabilir.
+
 ## Türkiye'deki rakipler
 
 | Program | Aylık fiyat | Dikkat çeken |

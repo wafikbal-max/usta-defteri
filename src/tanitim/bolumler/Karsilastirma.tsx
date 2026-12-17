@@ -7,11 +7,11 @@ import s from './bolumler.module.css';
 export function Karsilastirma() {
   return (
     <section className={t.bolum} aria-labelledby="karsilastirma-baslik">
-      <h2 id="karsilastirma-baslik" className={t.bolumBaslik}>Kâğıt defter mi, Usta Defteri mi?</h2>
+      <h2 id="karsilastirma-baslik" className={t.bolumBaslik}>Kâğıt defter mi, wafmobil mi?</h2>
       <div className={s.karsilastirma}>
         <div className={s.kBasliklar} aria-hidden="true">
           <span>Kâğıt defterde</span>
-          <span>Usta Defteri’nde</span>
+          <span>wafmobil’de</span>
         </div>
         <ul className={s.kListe}>
           {KARSILASTIRMA.map((k) => (
@@ -19,7 +19,7 @@ export function Karsilastirma() {
               <p className={`${t.elYazisi} ${s.defter}`}><span className={s.gizli}>Kâğıt defterde: </span>{k.defter}</p>
               <p className={s.cozum}>
                 <span className={s.cozumSimge}><Tik /></span>
-                <span><span className={s.gizli}>Usta Defteri’nde: </span>{k.usta}</span>
+                <span><span className={s.gizli}>wafmobil’de: </span>{k.usta}</span>
               </p>
             </li>
           ))}

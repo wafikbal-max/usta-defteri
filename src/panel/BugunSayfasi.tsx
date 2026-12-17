@@ -12,6 +12,7 @@ import { Card, Loading, Screen, Section } from '../ui/Layout';
 import { Plate } from '../ui/Plate';
 import s from './panel.module.css';
 import { useRozetler } from './rozetler';
+import { useYaklasanSayisi } from '../screens/yaklasanlar/YaklasanlarSayfasi';
 
 /** Açık iş emirleri tek sorguyla (teslim dışı; sayfa boyu üst sınırı) */
 const ACIK_SORGU = { status: 'acik' as const, limit: 200, offset: 0 };
@@ -25,6 +26,7 @@ export function BugunSayfasi() {
   const ek = useTalepRandevuEki();
   const ozet = bugunOzeti(acik ?? [], new Date(), ek);
   const navigate = useNavigate();
+  const yaklasan = useYaklasanSayisi();
 
   const sayaclar = [
     { etiket: 'Onay bekliyor', sayi: sayi?.onay_bekliyor ?? ozet.onayBekleyen.length, renk: s.sayacAmber },
@@ -42,6 +44,13 @@ export function BugunSayfasi() {
             <span>{x.etiket}</span>
           </div>
         ))}
+      </div>
+
+      <div className={s.sayaclar}>
+        <button type="button" className={`${s.sayac} ${s.sayacDugme} ${yaklasan.gecti ? s.sayacKirmizi : yaklasan.toplam ? s.sayacAmber : ''}`} onClick={() => navigate('/yaklasanlar')}>
+          <span className={`num ${s.sayacSayi}`}>{yaklasan.toplam}</span>
+          <span>Muayenesi / bakımı yaklaşan araç{yaklasan.gecti > 0 && ` · ${yaklasan.gecti} araçta süre geçmiş`}</span>
+        </button>
       </div>
 
       {ek && (
