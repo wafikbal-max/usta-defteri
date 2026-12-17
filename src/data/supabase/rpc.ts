@@ -16,6 +16,7 @@ export const DURUM_GECILEMEZ = 'Bu duruma buradan geçilemez.';
 const ANAHTAR_METINLERI: Record<string, string> = {
   yetki_yok: 'Bu işlem için yetkiniz yok.',
   abonelik_pasif: 'Aboneliğiniz pasif. Kayıtları görebilirsiniz ama değiştiremezsiniz.',
+  dukkan_degistirilemez: 'Kayıt başka bir dükkâna taşınamaz.',
   is_emri_kilitli: 'Teslim edilmiş iş emri değiştirilemez.',
   kasa_yetkisi_yok: 'Kasa yetkiniz yok.',
   plaka_kayitli: 'Bu plaka zaten kayıtlı.',

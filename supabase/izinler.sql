@@ -12,6 +12,7 @@ grant execute on function takip_teklif_karari(text, uuid, text, text) to anon;
 revoke execute on function randevu_uye_kilitle(uuid) from authenticated;
 revoke execute on function sonraki_is_emri_no(uuid) from authenticated;
 revoke execute on function abonelik_yazma_denetimi() from authenticated;
+revoke execute on function dukkan_degismez() from authenticated;
 revoke execute on function aralik_dolu_mu(uuid, date, text, uuid) from authenticated;
 revoke execute on function ayni_dukkan_denetimi() from authenticated;
 revoke execute on function teklif_kalem_denetimi() from authenticated;

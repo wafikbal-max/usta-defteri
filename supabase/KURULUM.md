@@ -5,7 +5,7 @@ Usta Defteri'nin Supabase veritabanı on bir SQL dosyasından oluşur. Hepsi tek
 ## Supabase SQL Editor'de sıra
 
 1. `sema.sql` — tablolar
-2. `guvenlik.sql` — yetki kuralları (RLS), pasif abonelik denetimi, realtime
+2. `guvenlik.sql` — yetki kuralları (RLS), pasif abonelik denetimi, kaydın dükkânı değiştirilemez kuralı, realtime
 3. `islemler.sql` — iş fonksiyonları (davet, talep, randevu, teklif, acil, kampanya…)
 4. `uygulama.sql` — uygulamanın kullandığı okuma/yazma fonksiyonları
 5. `giris.sql` — giriş: üyeliklerim, davet kontrolü, oturum kapatma
