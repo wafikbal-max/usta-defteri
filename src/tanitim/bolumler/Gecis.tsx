@@ -4,7 +4,7 @@ import s from './bolumler.module.css';
 
 const ADIMLAR = [
   { simge: <Kayit />, baslik: 'Görüşelim', metin: 'Dükkânınıza gelir, işleyişinizi dinleriz. Uygulamayı birlikte deneriz.' },
-  { simge: <Tasi />, baslik: 'Kayıtlarınızı taşıyalım', metin: 'Eski programdan müşteri ve araç listenizi alır, Usta Defteri’ne aktarırız.' },
+  { simge: <Tasi />, baslik: 'Kayıtlarınızı taşıyalım', metin: 'Eski programdan müşteri ve araç listenizi alır, wafmobil’e aktarırız.' },
   { simge: <Anahtar />, baslik: 'Kullanmaya başlayın', metin: 'İlk iş emrini açın, takip linkini müşterinize gönderin.' },
 ];
 

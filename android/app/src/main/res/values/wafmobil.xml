@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marka zemini: açılış ekranı ve giriş animasyonu arkası (beyaz/siyah parlamayı önler) -->
+    <color name="wafmobil_zemin">#0E1D39</color>
+    <!-- Bildirim kanalı (Ayarlar > Bildirimler'de görünen ad) -->
+    <string name="bildirim_kanali_adi">wafmobil bildirimleri</string>
+    <string name="bildirim_kanali_aciklama">İş emri, randevu ve hatırlatma bildirimleri</string>
+</resources>

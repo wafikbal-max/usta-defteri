@@ -32,7 +32,7 @@ export function PanelMaketi({ children, baslik, className }: { children: ReactNo
     <figure className={`${s.panel} ${className ?? ''}`} aria-label="Örnek usta paneli">
       <div className={s.panelUst} aria-hidden="true">
         <img src="/icon.svg" alt="" width="18" height="18" />
-        <span>Usta Defteri</span>
+        <span>wafmobil</span>
         <span className={s.panelYol}>{baslik}</span>
       </div>
       <div className={s.panelGovde}>{children}</div>

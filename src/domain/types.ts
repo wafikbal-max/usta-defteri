@@ -1,5 +1,5 @@
 /**
- * Usta Defteri veri modeli.
+ * wafmobil veri modeli.
  *
  * Kurallar:
  *  - Bütün para alanları KURUŞ cinsinden tam sayıdır (4.500 ₺ = 450000).

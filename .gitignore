@@ -23,3 +23,6 @@ gorusme/*.txt
 # Ajan çalışma alanı ve SQL test bağımlılıkları
 .superpowers/
 supabase/test/node_modules
+
+# Firebase ayar dosyası (dükkâna/projeye özel; git dışında)
+android/app/google-services.json

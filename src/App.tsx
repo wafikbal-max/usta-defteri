@@ -18,6 +18,7 @@ import { CalisanlarSayfasi } from './panel/CalisanlarSayfasi';
 import { GirissizEkran } from './giris/GirissizEkran';
 import { MusteriBekleme } from './giris/MusteriBekleme';
 import { OturumSaglayici, useOturum } from './giris/oturum';
+import { GirisAnimasyonu } from './giris/GirisAnimasyonu';
 import { useGenisEkran } from './hooks/useGenisEkran';
 import { IsEmirleriSayfasi } from './panel/IsEmirleriSayfasi';
 import { MusterilerSayfasi } from './panel/MusterilerSayfasi';
@@ -35,6 +36,7 @@ import { RozetSaglayici, useRozetSorgusu, type Rozetler } from './panel/rozetler
 import type { ReactNode } from 'react';
 import { FeedbackProvider } from './ui/feedback';
 import { TabBar } from './ui/Layout';
+import { YaklasanlarSayfasi } from './screens/yaklasanlar/YaklasanlarSayfasi';
 import s from './App.module.css';
 
 export function App() {
@@ -42,6 +44,8 @@ export function App() {
     <BrowserRouter>
       <FeedbackProvider>
         <OturumSaglayici>
+        {/* Telefon uygulaması soğuk açılışında bir kez: uygulama altta yüklenirken giriş videosu */}
+        <GirisAnimasyonu />
         <Routes>
           {/* Girişsiz açılan sayfa: müşterinin takip bağlantısı */}
           <Route path="/takip/:token" element={<TrackingScreen />} />
@@ -66,6 +70,7 @@ export function App() {
             <Route path="/musteriler/aktar" element={<EskiKayitAktarma />} />
             <Route path="/musteri/:id" element={<MusteriDetaySayfasi davetDugmesi={(d) => <DavetDugmesi customer={d.customer} />} />} />
             <Route path="/araclar" element={<GenisDar genis={<AraclarSayfasi />} dar={<VehiclesScreen />} />} />
+            <Route path="/yaklasanlar" element={<YaklasanlarSayfasi />} />
             <Route path="/veresiye" element={<CreditScreen />} />
             <Route path="/dukkan" element={<Navigate to="/dukkan/kasa" replace />} />
             <Route path="/dukkan/kasa" element={<CashScreen />} />

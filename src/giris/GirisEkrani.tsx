@@ -17,7 +17,7 @@ export function GirisEkrani({ uyari, oturumVar }: { uyari?: string; oturumVar?: 
   if (oturumVar) {
     return (
       <div className={s.sayfa}>
-        <h1 className={s.baslik}>Usta Defteri</h1>
+        <h1 className={s.baslik}>wafmobil</h1>
         {uyari && <div className={s.uyari}>{uyari}</div>}
         <Button variant="primary" block onClick={() => void yeniden()}>
           Tekrar dene
@@ -32,7 +32,7 @@ export function GirisEkrani({ uyari, oturumVar }: { uyari?: string; oturumVar?: 
   if (secim === null) {
     return (
       <div className={s.sayfa}>
-        <h1 className={s.baslik}>Usta Defteri</h1>
+        <h1 className={s.baslik}>wafmobil</h1>
         <div className={s.liste}>
           <Button variant="primary" block onClick={() => setSecim('musteri')}>
             Müşteriyim

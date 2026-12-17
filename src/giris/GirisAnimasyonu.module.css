@@ -1,0 +1,41 @@
+/* Açılış animasyonu: tüm ekranı kaplayan marka zemini; altta uygulama yüklenir */
+.katman {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--marka-zemin);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 400ms ease;
+}
+
+.kararma {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Oran korunur: logo kırpılmaz, deforme olmaz; boş kalan kenarlar marka zemini */
+.medya {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--marka-zemin);
+  display: block;
+}
+
+/* Oynatıcı düğmeleri hiçbir koşulda görünmesin (iOS/Android WebView) */
+.medya::-webkit-media-controls,
+.medya::-webkit-media-controls-panel,
+.medya::-webkit-media-controls-start-playback-button,
+.medya::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .katman {
+    transition: none;
+  }
+}

@@ -8,7 +8,7 @@ describe('davet mesajları', () => {
     expect(
       calisanDavetMesaji({ dukkanAdi: 'Örnek Servis', ad: 'Deneme', kod: '123456', katilLinki: 'https://panel.ornek/calisan-katil', sonKullanma: SON }),
     ).toBe(
-      "Merhaba Deneme, Örnek Servis sizi Usta Defteri'ne ekledi.\nKatılmak için: https://panel.ornek/calisan-katil\nDavet kodu: 123456\nKod 04.12.2026 tarihine kadar geçerli.",
+      "Merhaba Deneme, Örnek Servis sizi wafmobil'e ekledi.\nKatılmak için: https://panel.ornek/calisan-katil\nDavet kodu: 123456\nKod 04.12.2026 tarihine kadar geçerli.",
     );
   });
 
