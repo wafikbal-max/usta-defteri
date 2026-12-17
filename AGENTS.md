@@ -35,7 +35,8 @@ Başlamadan önce oku:
 | `src/styles/tokens.css` | Renk, yazı, boşluk değişkenleri (açık + koyu mod). |
 | `tests/` | Vitest testleri. |
 | `android/` | Capacitor Android projesi. |
-| `gorusme/` | Ustayla görüşme. Yalnız `OZET.md` git'e girer; videolar ve konuşma metinleri kişisel bilgi içerir, git dışında. |
+| `ios/` | Capacitor iOS projesi (CocoaPods, en düşük iOS 15.5). |
+| `gorusme/` | Ustayla görüşme. Yalnız `OZET.md` ve `SORULAR.md` (sonraki görüşmenin soruları) git'e girer; videolar ve konuşma metinleri kişisel bilgi içerir, git dışında. |
 
 ## Komutlar (Windows)
 
@@ -45,6 +46,7 @@ Başlamadan önce oku:
 - Testler: `npm test`
 - Derleme: `npm run build` (tip kontrolü + `dist/`, service worker dahil)
 - Android: `npm run build` → `npx.cmd cap sync android` → Android Studio / Gradle
+- iOS: `npm run build` → `npx.cmd cap sync ios` → Mac'te `npx cap open ios` → Xcode (CocoaPods; ML Kit SPM desteklemiyor). Windows'ta pod kurulumu atlanır, uyarı normaldir.
 
 **Bir işi "bitti" demeden önce:** `npm run typecheck` ve `npm test` çalıştır, geçtiğini gör.
 
