@@ -8,6 +8,7 @@
  *   supplierRepo   parçacılar
  *   cashRepo       kasa ve gün sonu
  *   trackingRepo   müşteri takip bağlantısı ve bağlantıdan teklif kararı
+ *   bakimRepo      bakım kayıtları, yaklaşanlar, hatırlatmalar
  *   (bu dosya)     dükkan, araç/müşteri, mesajlar, bakım
  *
  * Birden çok tabloya yazan işlemler transaction içinde yapılır: ya hepsi
@@ -24,6 +25,7 @@ import { DEFAULT_TEMPLATES } from '../defaultTemplates';
 import { buildSeed } from '../seed';
 import { aracGirdisiniDogrula, musteriGirdisiniDogrula } from '../ortak/dogrulama';
 import { RepoError, type CustomerInput, type CustomerRef, type CustomerSummary, type NewCustomerInput, type Repo, type VehicleSummary } from '../types';
+import { bakimRepo } from './bakimRepo';
 import { cashRepo } from './cashRepo';
 import { createContext, type Ctx } from './context';
 import { ledgerRepo } from './ledgerRepo';
@@ -43,6 +45,7 @@ export function createDexieRepo(dbName = 'usta-defteri'): Repo {
     ...supplierRepo(ctx),
     ...cashRepo(ctx),
     ...trackingRepo(ctx),
+    ...bakimRepo(ctx),
   };
 }
 

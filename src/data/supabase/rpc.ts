@@ -22,6 +22,7 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   plaka_kayitli: 'Bu plaka zaten kayıtlı.',
   telefon_kayitli: 'Bu telefon numarası başka bir müşteride kayıtlı.',
   arac_bulunamadi: 'Araç bulunamadı.',
+  bakim_bulunamadi: 'Bakım kaydı bulunamadı.',
   musteri_bulunamadi: 'Müşteri bulunamadı.',
   ayni_sahip: 'Araç zaten bu müşteride.',
   gecersiz_bilgi: 'Bilgiler eksik ya da hatalı.',

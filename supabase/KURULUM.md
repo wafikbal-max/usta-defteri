@@ -1,6 +1,6 @@
 # Veritabanı kurulumu
 
-Usta Defteri'nin Supabase veritabanı on bir SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
+Usta Defteri'nin Supabase veritabanı on iki SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
 
 ## Supabase SQL Editor'de sıra
 
@@ -14,7 +14,8 @@ Usta Defteri'nin Supabase veritabanı on bir SQL dosyasından oluşur. Hepsi tek
 8. `medya.sql` — talep fotoğraf/videoları: `talep-medya` Storage bucket'ı (özel, 25 MB) ve klasör erişim kuralları
 9. `kayit.sql` — müşterinin dükkân koduyla kendi kendine kaydı, ustanın onay listesi ve reddetme
 10. `aktarim.sql` — eski programdan (Progratik) müşteri ve araç aktarımı (yalnız dükkân sahibi)
-11. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
+11. `bakim.sql` — bakım kayıtları, yaklaşan muayene/sigorta/kasko/bakım listesi, hatırlatma kaydı
+12. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 

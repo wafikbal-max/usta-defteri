@@ -387,6 +387,12 @@
 .sayacAmber .sayacSayi {
   color: var(--amber);
 }
+.sayacKirmizi {
+  background: var(--red-soft);
+}
+.sayacKirmizi .sayacSayi {
+  color: var(--red);
+}
 .sayacYesil {
   background: var(--green-soft);
 }

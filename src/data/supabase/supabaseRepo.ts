@@ -3,6 +3,7 @@
  */
 import { RepoError, type Repo } from '../types';
 import { aracMusteriBolumu } from './aracMusteri';
+import { bakimBolumu } from './bakim';
 import { cariMesajBolumu } from './cariMesaj';
 import type { Canlilik } from './canlilik';
 import { isEmriBolumu } from './isEmri';
@@ -44,6 +45,7 @@ export function createSupabaseRepo(rpc: RpcIstemcisi, dukkanId: string, canlilik
     ...kalemTeklifBolumu(rpc, yaz, dukkanId),
     ...cariMesajBolumu(rpc, dukkanId, yaz),
     ...stokKasaBolumu(rpc, dukkanId, yaz),
+    ...bakimBolumu(rpc, dukkanId, yaz),
     async loadSeed() {
       throw new RepoError(BAKIM_YOK);
     },

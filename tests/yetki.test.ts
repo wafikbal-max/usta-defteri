@@ -39,7 +39,7 @@ describe('panelMenusu', () => {
   it('demo sahip: Çalışanlar yok', () => {
     expect(panelMenusu({ rol: 'sahip', kasaGorur: true, demo: true }).map((o) => o.etiket)).not.toContain('Çalışanlar');
   });
-  it('sahip: on iki öğe, verilen sırada (Talepler 2., Randevular 3.)', () => {
+  it('sahip: on üç öğe, verilen sırada (Talepler 2., Randevular 3.)', () => {
     expect(panelMenusu({ rol: 'sahip', kasaGorur: true, demo: false }).map((o) => [o.etiket, o.yol])).toEqual([
       ['Bugün', '/'],
       ['Talepler', '/talepler'],
@@ -47,6 +47,7 @@ describe('panelMenusu', () => {
       ['İş emirleri', '/is-emirleri'],
       ['Müşteriler', '/musteriler'],
       ['Araçlar', '/araclar'],
+      ['Yaklaşanlar', '/yaklasanlar'],
       ['Veresiye', '/veresiye'],
       ['Stok', '/dukkan/stok'],
       ['Parçacılar', '/dukkan/parcacilar'],

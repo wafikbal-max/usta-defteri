@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → izinler (hepsi).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → bakim → izinler (hepsi).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -82,3 +82,6 @@ revoke execute on function hesap_telefonu(uuid) from authenticated;
 revoke execute on function kendi_kaydi_yaz(uuid, text, text, text, text, text) from authenticated;
 revoke execute on function dukkan_kodu_var_mi(text) from authenticated;
 revoke execute on function kendi_kaydi_ac(uuid, text, text, text) from authenticated;
+-- Bakım iç yardımcısı (bakim.sql): yalnız bakım fonksiyonlarının içinden
+revoke execute on function j_bakim(bakimlar) from authenticated;
+revoke execute on function arac_km_ozeti(uuid, date) from authenticated;

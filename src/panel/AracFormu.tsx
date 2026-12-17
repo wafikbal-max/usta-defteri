@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { useAction } from '../ui/feedback';
 import { Field, Select, TextArea, TextInput } from '../ui/Fields';
 import s from './panel.module.css';
+import { RuhsatKontrol } from '../screens/vehicles/RuhsatKontrol';
 
 type Form = Record<
   'brand' | 'model' | 'year' | 'km' | 'vin' | 'fuel' | 'transmission' | 'engineSize' | 'engineNo' | 'color' | 'inspectionUntil' | 'insuranceUntil' | 'cascoUntil' | 'note',
@@ -34,7 +35,9 @@ function doldur(v: Vehicle): Form {
 const sayi = (t: string) => (t.trim() ? Number(t.replace(/\D/g, '')) : null);
 
 /** Araç bilgilerini düzenleme (plaka burada değişmez) */
-export function AracFormu({ open, onClose, arac }: { open: boolean; onClose: () => void; arac: Vehicle }) {
+export function AracFormu({ open, onClose, arac, ruhsatAc }: {
+  open: boolean; onClose: () => void; arac: Vehicle; ruhsatAc?: boolean;
+}) {
   const [f, setF] = useState<Form>(() => doldur(arac));
   const run = useAction();
   const set = (k: keyof Form, v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -80,6 +83,8 @@ export function AracFormu({ open, onClose, arac }: { open: boolean; onClose: () 
         </Button>
       }
     >
+      <RuhsatKontrol guncelle ilkAc={ruhsatAc} mevcut={{ ...f, plate: arac.plate }}
+        onSec={v => setF(o => ({ ...o, ...v }))} />
       <div className={s.ikili}>
         {metin('brand', 'Marka')}
         {metin('model', 'Model')}

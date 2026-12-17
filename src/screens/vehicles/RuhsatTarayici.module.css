@@ -1,0 +1,56 @@
+.tarama {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--radius);
+  padding: max(env(safe-area-inset-top), var(--radius)) var(--radius) max(env(safe-area-inset-bottom), var(--radius));
+  background: var(--plate-border);
+  color: var(--renkli-zemin-yazi);
+  text-align: center;
+}
+
+.goruntu {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.goruntu video, .goruntu img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cerceve {
+  position: relative;
+  width: min(94%, 75dvh);
+  aspect-ratio: 1.586;
+  border: solid var(--renkli-zemin-yazi);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 100vmax var(--overlay);
+}
+
+.alan {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  gap: var(--radius-sm);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.alan input {
+  width: calc(var(--tap) / 2);
+  height: calc(var(--tap) / 2);
+  accent-color: var(--blue);
+}
+
+.alan strong { font-size: larger; }
+.alan del { font-size: smaller; color: var(--muted); }
+.uyari { color: var(--amber); }
+.farkli { color: var(--red); }
+.eksik { color: var(--muted); }

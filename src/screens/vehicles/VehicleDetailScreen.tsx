@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repo } from '../../data/repo';
 import { bitisDurumu, kmGecmisi } from '../../domain/arac';
@@ -17,6 +18,7 @@ import { Card, EmptyState, Loading, Money, Screen, Section } from '../../ui/Layo
 import { Plate } from '../../ui/Plate';
 import { StatusChip } from '../../ui/Status';
 import s from '../screens.module.css';
+import { BakimBolumu } from './BakimBolumu';
 import { CustomerFields, emptyCustomerForm, toCustomerRef, type CustomerFormState } from '../shared/CustomerFields';
 
 /** Araç detayı: büyük plaka, müşteri, geçmiş iş emirleri */
@@ -26,7 +28,7 @@ export function VehicleDetailScreen() {
   const { data, loading } = useQuery(() => repo.getVehicleDetail(id), [id]);
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
-  const [bilgiAcik, setBilgiAcik] = useState(false);
+  const [bilgiAcik, setBilgiAcik] = useState<false | 'form' | 'ruhsat'>(false);
 
   if (loading && !data) return <Screen title="Araç" back><Loading /></Screen>;
   if (!data) return <Screen title="Araç" back><EmptyState title="Araç bulunamadı" /></Screen>;
@@ -90,9 +92,14 @@ export function VehicleDetailScreen() {
         )}
       </Section>
 
-      <Section title="Araç bilgileri" action={<Button variant="ghost" small onClick={() => setBilgiAcik(true)}>Düzenle</Button>}>
+      <Section title="Araç bilgileri" action={<Button variant="ghost" small onClick={() => setBilgiAcik('form')}>Düzenle</Button>}>
+        {Capacitor.isNativePlatform() && (
+          <Button block onClick={() => setBilgiAcik('ruhsat')}>Ruhsattan güncelle</Button>
+        )}
         <AracBilgileri vehicle={vehicle} km={kmGecmisi(workOrders)} />
       </Section>
+
+      <BakimBolumu vehicle={vehicle} workOrders={workOrders} />
 
       <Section title="İş emirleri" action={openOrder && <Button variant="ghost" small onClick={() => setNewOrderOpen(true)}>+ Yeni</Button>}>
         {workOrders.length === 0 ? (
@@ -128,7 +135,7 @@ export function VehicleDetailScreen() {
         onCreated={(woId) => navigate(`/is-emri/${woId}`)}
       />
       <ChangeOwnerSheet open={ownerOpen} vehicle={vehicle} onClose={() => setOwnerOpen(false)} />
-      <AracFormu open={bilgiAcik} arac={vehicle} onClose={() => setBilgiAcik(false)} />
+      <AracFormu open={!!bilgiAcik} ruhsatAc={bilgiAcik === 'ruhsat'} arac={vehicle} onClose={() => setBilgiAcik(false)} />
     </Screen>
   );
 }

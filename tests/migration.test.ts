@@ -46,7 +46,7 @@ describe('şema geçişi 1 → 3', () => {
     // 2) Yeni kodla aç (geçiş otomatik çalışır)
     const db = new UstaDB(name);
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
 
     const items = await db.workOrderItems.toArray();
     expect(items).toHaveLength(2);
@@ -100,7 +100,7 @@ describe('şema geçişi 2 → 3', () => {
 
     const db = new UstaDB(name);
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     const logs = await db.statusLogs.toArray();
     const of = (id: string) => logs.filter((l) => l.workOrderId === id).map((l) => `${l.status}@${l.changedAt}`).sort();
     expect(of('w-teslim')).toEqual([
