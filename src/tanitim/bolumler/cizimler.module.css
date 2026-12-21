@@ -1,0 +1,12 @@
+.govde { fill: var(--surface); }
+.golge { fill: color-mix(in srgb, var(--marka-gok) 38%, var(--surface)); }
+.cam { fill: var(--marka-zemin); }
+.cizgi { fill: none; stroke: color-mix(in srgb, var(--marka-zemin) 40%, var(--surface)); stroke-width: 2; }
+.kol { fill: none; stroke: var(--marka-zemin); stroke-width: 4; stroke-linecap: round; }
+.stop { fill: var(--red); }
+.far { fill: var(--marka-krem); stroke: var(--marka-zemin); stroke-width: 1.5; }
+.ayna { fill: var(--marka-zemin); }
+.lastik { fill: var(--cihaz); }
+.jant { fill: color-mix(in srgb, var(--marka-gok) 45%, var(--surface)); }
+.jantKolu { fill: none; stroke: var(--cihaz); stroke-width: 3; }
+.araba { display: block; }

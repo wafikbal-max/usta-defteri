@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HIKAYE, KAPANIS, KARSILASTIRMA, ORNEK_TEKLIF, OZELLIKLER, SSS } from '../src/tanitim/icerik';
+import { ACILIS, GECIS, HIKAYE, KAPANIS, ORNEK_PANO, ORNEK_TEKLIF, OZELLIKLER, SSS } from '../src/tanitim/icerik';
 
 const HAZIR = ['İş emri ve teklif', 'Link ile teklif onayı', 'Canlı takip linki', 'Talep ve randevu', 'Veresiye',
   'Kasa özeti', 'Stok ve parçacı', 'Fiş ve WhatsApp', 'Eski programdan aktarma', 'Çalışan ve yetki'];
@@ -23,9 +23,10 @@ describe('tanıtım içeriği doğruluk kuralı', () => {
     const hepsi = [
       ...OZELLIKLER.flatMap((o) => [o.baslik, o.metin]),
       ...HIKAYE.flatMap((a) => [a.adim, a.usta, a.musteri]),
-      ...KARSILASTIRMA.flatMap((k) => [k.defter, k.usta]),
+      ...ACILIS.baslik, ACILIS.metin, ACILIS.not,
+      GECIS.baslik, GECIS.metin, ...GECIS.adimlar.flatMap((a) => [a.baslik, a.metin]),
       ...SSS.flatMap((s) => [s.soru, s.cevap]),
-      KAPANIS.baslik, KAPANIS.metin,
+      KAPANIS.baslik, KAPANIS.iletisimsizBaslik,
     ].join(' ');
     expect(hepsi).not.toMatch(/%\s?\d|\d\s?%|\d+\s?\+|yıldız/);
     // süre ya da hız sözü yok (dayanağı yok)
@@ -50,8 +51,12 @@ describe('tanıtım içeriği doğruluk kuralı', () => {
     }
   });
 
-  it('karşılaştırma üç satır, SSS beş soru', () => {
-    expect(KARSILASTIRMA).toHaveLength(3);
+  it('panodaki örnek kasa tutarlı', () => {
+    const { giren, cikan, kalan } = ORNEK_PANO.kasa;
+    expect(kalan).toBe(giren - cikan);
+  });
+
+  it('SSS beş soru', () => {
     expect(SSS).toHaveLength(5);
   });
 });

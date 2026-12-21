@@ -1,0 +1,90 @@
+/* Delikli takım panosu */
+.pano {
+  background: radial-gradient(circle, var(--cihaz) 2.5px, transparent 3px) 0 0 / 28px 28px var(--marka-zemin);
+  color: var(--surface);
+}
+.pano h2 { color: var(--marka-krem); }
+
+.parcalar { display: grid; gap: 48px 40px; margin: 48px 0 0; padding: 0; list-style: none; }
+.parcalar > li { display: flex; flex-direction: column; }
+.parcalar h3 { color: var(--marka-amber); font-family: var(--baslik); font-size: 2rem; font-weight: 800; line-height: 1; }
+.parcalar p { margin: 6px 0 18px; }
+.parcalar ul { margin: 0; padding: 0; list-style: none; }
+
+/* İş emri: kâğıt fiş, altı yırtık */
+.fis {
+  padding: 22px 22px 34px;
+  background: var(--surface);
+  color: var(--text);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), 95% 100%, 90% calc(100% - 10px), 85% 100%, 80% calc(100% - 10px), 75% 100%, 70% calc(100% - 10px), 65% 100%, 60% calc(100% - 10px), 55% 100%, 50% calc(100% - 10px), 45% 100%, 40% calc(100% - 10px), 35% 100%, 30% calc(100% - 10px), 25% 100%, 20% calc(100% - 10px), 15% 100%, 10% calc(100% - 10px), 5% 100%, 0 calc(100% - 10px));
+}
+.fisArac { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-weight: 700; }
+.fis ul { margin-top: 16px; }
+.fis li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px dashed var(--muted); }
+.fis li span:last-child { white-space: nowrap; font-weight: 700; }
+.fisToplam { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-top: 16px; font-weight: 600; }
+.fisToplam strong { font-family: var(--baslik); font-size: 2.75rem; line-height: 1; }
+
+/* Veresiye: çizgili defter sayfası */
+.defter { padding: 8px 18px 8px 34px !important; background: linear-gradient(90deg, transparent 22px, var(--red) 22px 24px, transparent 24px) var(--marka-krem); color: var(--text); }
+.defter li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; }
+.defter li + li { border-top: 1px solid color-mix(in srgb, var(--marka-zemin) 35%, transparent); }
+.defter span { font-weight: 700; line-height: 1.25; }
+.defter small { display: block; font-size: 0.88rem; font-weight: 500; }
+.defter strong { color: color-mix(in srgb, var(--red) 82%, var(--marka-zemin)); font-family: var(--baslik); font-size: 1.6rem; white-space: nowrap; }
+
+/* Kasa: çekmece */
+.kasaKutusu { padding: 18px 20px 0; border-radius: 10px 10px 4px 4px; background: var(--marka-gok); color: var(--text); font-weight: 600; }
+.kasaKutusu > strong { display: block; font-family: var(--baslik); font-size: 3.4rem; line-height: 1.1; white-space: nowrap; }
+.kasaKutusu div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 16px -20px 0; padding: 14px 20px; border-top: 4px solid var(--marka-zemin); font-weight: 700; }
+
+/* Stok: raf kutuları */
+.raf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-bottom: 10px solid var(--marka-gok); }
+.raf li {
+  position: relative;
+  padding: 24px 8px 14px;
+  background: var(--marka-amber);
+  color: var(--text);
+  clip-path: polygon(0 0, 14% 14px, 86% 14px, 100% 0, 100% 100%, 0 100%);
+  line-height: 1.2;
+  text-align: center;
+}
+.raf strong { display: block; font-family: var(--baslik); font-size: 3rem; line-height: 1; }
+.raf span { font-weight: 700; }
+.raf em { display: block; width: fit-content; margin: 6px auto 0; padding: 2px 8px; background: var(--red); color: var(--surface); font-size: 0.85rem; font-style: normal; font-weight: 700; }
+
+/* Randevu: koparmalı takvim yaprağı */
+.takvim { overflow: hidden; border-radius: 6px; background: var(--surface); color: var(--text); font-weight: 700; text-align: center; padding-bottom: 14px; }
+.takvim span { display: block; }
+.takvim strong { display: block; font-family: var(--baslik); font-size: 4.4rem; line-height: 1; margin-top: 4px; }
+.takvim .ay { padding: 6px; background: var(--red); color: var(--surface); }
+
+/* Kısa listeler */
+.listeler { display: grid; gap: 48px; margin-top: 72px; }
+.listeBaslik { color: var(--marka-krem); font-family: var(--baslik); font-size: 2rem; font-weight: 800; }
+.liste { margin: 14px 0 0; padding: 0; list-style: none; }
+.liste li { padding: 12px 0; border-top: 1px solid var(--lacivert-acik); }
+.liste strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 1.1rem; }
+.etiket { padding: 1px 8px; border-radius: 4px; background: var(--marka-krem); color: var(--text); font-size: 0.85rem; font-weight: 700; }
+
+@media (min-width: 700px) {
+  .parcalar { grid-template-columns: repeat(2, 1fr); }
+  .listeler { grid-template-columns: 1fr 1fr; }
+}
+
+@media (min-width: 1000px) {
+  .parcalar { grid-template-columns: repeat(12, 1fr); margin-top: 64px; }
+  .isEmri { grid-column: span 5; grid-row: span 2; }
+  .veresiye { grid-column: span 4; }
+  .kasa { grid-column: span 3; }
+  .stok { grid-column: span 4; }
+  .randevu { grid-column: span 3; }
+  .fis { flex: 1; display: flex; flex-direction: column; padding: 30px 30px 44px; }
+  .fis li { padding: 17px 0; font-size: 1.15rem; }
+  .fisToplam { margin-top: auto; padding-top: 16px; }
+  .fisToplam strong { font-size: 4rem; }
+  .kasaKutusu { flex: 1; display: flex; flex-direction: column; }
+  .kasaKutusu > strong { font-size: clamp(2.3rem, 4vw, 3.4rem); }
+  .kasaKutusu div { margin-top: auto; }
+  .listeler { gap: 72px; }
+}

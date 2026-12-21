@@ -11,31 +11,13 @@ export function TelefonMaketi({ children, etiket, adres, className }: {
 }) {
   return (
     <figure className={`${s.telefon} ${className ?? ''}`} aria-label={etiket}>
-      <div className={s.telefonUst} aria-hidden="true">
-        <span>9:41</span>
-        <span className={s.centik} />
-        <span className={s.pil} />
-      </div>
+      <span className={s.centik} aria-hidden="true" />
       {adres && (
         <div className={s.adresCubugu} aria-hidden="true">
           <Kilit /> {adres}
         </div>
       )}
       <div className={s.ekran}>{children}</div>
-    </figure>
-  );
-}
-
-/** Usta panelinin sadeleştirilmiş penceresi */
-export function PanelMaketi({ children, baslik, className }: { children: ReactNode; baslik: string; className?: string }) {
-  return (
-    <figure className={`${s.panel} ${className ?? ''}`} aria-label="Örnek usta paneli">
-      <div className={s.panelUst} aria-hidden="true">
-        <img src="/icon.svg" alt="" width="18" height="18" />
-        <span>wafmobil</span>
-        <span className={s.panelYol}>{baslik}</span>
-      </div>
-      <div className={s.panelGovde}>{children}</div>
     </figure>
   );
 }

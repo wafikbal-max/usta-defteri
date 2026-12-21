@@ -45,6 +45,10 @@
   --cihaz: #1b1f27; /* tanıtımdaki telefon maketinin çerçevesi */
   --cihaz-golge: rgba(16, 24, 40, 0.32);
   --marka-zemin: #0e1d39; /* wafmobil laciverti: açılış animasyonu zemini (açık/koyu modda aynı) */
+  /* Logonun diğer renkleri (yalnız tanıtımda; açık/koyu modda aynı) */
+  --marka-amber: #fab527;
+  --marka-gok: #94cee8;
+  --marka-krem: #f9dc9c;
 
   --radius: 14px;
   --radius-sm: 10px;

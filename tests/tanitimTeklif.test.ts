@@ -31,6 +31,7 @@ it('onay sonrası Onaylandı, baştan al ilk duruma döner', () => {
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(onayDugmesi());
   screen.getByText('Onaylandı');
+  screen.getByText('Müşteri onayladı'); // karar dükkândaki iş emrine düşer
   fireEvent.click(screen.getByRole('button', { name: 'Baştan al' }));
   expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   expect(onayDugmesi().disabled).toBe(true);
@@ -40,5 +41,6 @@ it('Onaylamıyorum kararı da gösterilir', () => {
   render(h(TeklifDenemesi));
   fireEvent.click(screen.getByRole('button', { name: 'Onaylamıyorum' }));
   screen.getByText('Onaylanmadı');
+  screen.getByText('Müşteri onaylamadı');
   screen.getByRole('button', { name: 'Baştan al' });
 });

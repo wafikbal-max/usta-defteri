@@ -27,9 +27,9 @@ export default defineConfig({
       workbox: {
         // PDF fontları (public/fonts) ve PDF modülü de önbelleğe girsin: fiş internetsiz de üretilsin
         globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2}'],
-        // Tanıtım sayfasının el yazısı fontu yalnız tanıtımda gerekir; panel kullanıcısına önceden indirilmesin
+        // Tanıtım sayfasının başlık fontu ve logosu yalnız tanıtımda gerekir; panel kullanıcısına önceden indirilmesin
         // Açılış animasyonu yalnız telefon uygulamasında oynar (dosyalar APK/IPA içinde); web ziyaretçisine indirilmesin
-        globIgnores: ['**/caveat-*.woff2', 'giris/**'],
+        globIgnores: ['**/saira-*', 'tanitim/**', 'giris/**'],
         // Manrope uygulamayla gelir (@fontsource-variable/manrope, woff2): Google'a istek gitmez, çevrimdışı çalışır.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },

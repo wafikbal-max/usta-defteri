@@ -81,6 +81,10 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   17.12.2026:** `guvenlik.sql`'de `dukkan_id`'si olan bütün tablolara `a_dukkan_degismez` tetikleyicisi (`dukkan_degistirilemez`;
   service_role dahil kimse taşıyamaz, bakim.sql kendi tablolarına bağlar), test `supabase/test/dukkan-degismez.test.mjs`;
   (3) Bugün/Araçlar sayacı için hafif bir sayım RPC'si (şimdilik yalnız gerçekten yaklaşan araçlar indiriliyor).
+- **22.12.2026** — Tanıtım sayfası v3 (`tanitim-v3` dalı): logo renkleriyle düz renk blokları, Saira Condensed başlık, liftteki araç ve
+  müşteri telefonu, takım panosu, yolda ilerleyen araç, damgalı teklif denemesi. Sayfa sistemin koyu modundan bağımsız. Kâğıt defter
+  karşılaştırması ve Caveat yazı tipi kaldırıldı. `iletisim.ts` boşken asıl düğme denemeye gider; **WhatsApp numarası girilince**
+  "Demo isteyin" olur.
 
 ## Açık sorular
 

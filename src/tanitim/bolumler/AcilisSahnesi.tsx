@@ -4,21 +4,22 @@ import { formatMoney } from '../../lib/format';
 import { WhatsAppIcon } from '../../ui/Button';
 import { Plate } from '../../ui/Plate';
 import { useEkranda, useHareketAzalt } from '../hareket';
-import { ORNEK_ARAC, ORNEK_TEKLIF } from '../icerik';
-import { Durdur, ElOku, Oynat, Tik } from '../simgeler';
-import { PanelMaketi, TelefonMaketi } from './Maketler';
+import { ACILIS, ORNEK_ARAC, ORNEK_TEKLIF } from '../icerik';
+import { Durdur, Oynat, Tik } from '../simgeler';
+import { ArabaYan } from './Cizimler';
+import { TelefonMaketi } from './Maketler';
 import t from '../tanitim.module.css';
 import s from './acilis.module.css';
 
 const KARELER = ['gonder', 'mesaj', 'onay', 'yesil'] as const;
-const ADIMLAR = ['Teklifi gönderirsiniz', 'WhatsApp’tan link gider', 'Müşteri onaylar', 'Ekranınızda yeşil yanar'];
-const SURE = 2600; // her karenin ekranda kaldığı süre (ms)
+const ADIMLAR = ['Teklifi yazarsınız', 'WhatsApp’tan link gider', 'Müşteri onaylar', 'Araç lifte kalkar'];
+const SURE = 2800; // her karenin ekranda kaldığı süre (ms)
 const toplam = formatMoney(totals(ORNEK_TEKLIF).gross);
 const kalemFiyatlari = ORNEK_TEKLIF.map((k) => ({ ...k, fiyat: formatMoney(totals([k]).gross) }));
 
 /**
- * Sayfanın açılışı: solda başlık, sağda usta paneli ile müşteri telefonu.
- * Dört karelik döngü: teklif gönderilir → WhatsApp'a link düşer → müşteri onaylar → panelde yeşil.
+ * Sayfanın açılışı: dev başlık, altında dükkân (liftteki araç ve iş emri) ile müşterinin telefonu.
+ * Dört karelik döngü: teklif yazılır → WhatsApp'a link düşer → müşteri onaylar → araç lifte kalkar.
  * Hareket azaltılmışsa döngü yoktur, son kare durağan gösterilir.
  */
 export function AcilisSahnesi({ demo }: { demo: string | null }) {
@@ -42,117 +43,113 @@ export function AcilisSahnesi({ demo }: { demo: string | null }) {
   }, [donuyor]);
 
   const onaylandi = kare === 3;
-  const durum = kare === 0 ? { metin: 'Teklif hazır', tur: s.gri } : onaylandi ? { metin: 'Onaylandı', tur: s.yesil } : { metin: 'Onay bekliyor', tur: s.amber };
+  const durum = kare === 0 ? 'Teklif hazır' : onaylandi ? 'Onaylandı' : 'Onay bekliyor';
 
   return (
     <section className={s.acilis} aria-labelledby="acilis-baslik">
-      <div className={s.metin}>
+      <div className={t.kap}>
         <h1 id="acilis-baslik" className={s.baslik}>
-          Siz işinize bakın, <em>müşteriniz arabasını telefondan izlesin</em>
+          <span>{ACILIS.baslik[0]}</span> <span>{ACILIS.baslik[1]}</span>
         </h1>
-        <p className={s.alt}>
-          İş emri, teklif, veresiye ve kasa tek defterde. Müşteriniz teklifi telefonundan onaylar, aracının ne durumda
-          olduğunu sormadan görür.
-        </p>
-        <div className={s.eylemler}>
-          {demo && (
-            <a className={`${t.dugme} ${t.whatsapp}`} href={demo}>
-              <WhatsAppIcon /> Demo isteyin
-            </a>
-          )}
-          <a className={`${t.dugme} ${demo ? t.ikincil : t.birincil}`} href="#gun-hikayesi">
-            Nasıl çalışır?
-          </a>
+
+        <div ref={sahneRef} className={s.sahne} data-kare={KARELER[kare]}>
+          <div className={s.metin}>
+            <p>{ACILIS.metin}</p>
+            {demo ? (
+              <a className={`${t.dugme} ${t.lacivert}`} href={demo}><WhatsAppIcon /> Demo isteyin</a>
+            ) : (
+              <a className={`${t.dugme} ${t.lacivert}`} href="#dene">Müşteri gibi deneyin</a>
+            )}
+            <p className={s.not}>{ACILIS.not}</p>
+          </div>
+
+          <figure className={s.dukkan} aria-label="Örnek dükkân: liftteki araç ve iş emri">
+            <div className={s.fis}>
+              <div className={s.fisUst}>
+                <Plate plate={ORNEK_ARAC.plaka} size="sm" />
+                <span className={s.durum}>{onaylandi && <Tik boyut={16} />}{durum}</span>
+              </div>
+              <div className={s.fisAlt}>
+                <span>{ORNEK_ARAC.sikayet}</span>
+                <strong>{toplam}</strong>
+              </div>
+            </div>
+            <svg viewBox="0 0 500 380" className={s.lift} aria-hidden="true" focusable="false">
+              <path className={s.kolon} d="M228 34 h44 v336 h-44 Z" />
+              <path className={s.ray} d="M250 46 v312" />
+              <path className={s.taban} d="M184 366 h132 l12 14 h-156 Z" />
+              <g className={s.kalkan}>
+                <path className={s.kizak} d="M220 318 h60 v46 h-60 Z" />
+                <path className={s.kollar} d="M150 360 h200 M158 360 v-8 M342 360 v-8" />
+                <g transform="translate(40 240)"><ArabaYan /></g>
+              </g>
+            </svg>
+          </figure>
+
+          <span className={s.ulak} aria-hidden="true">{kare < 2 ? <WhatsAppIcon /> : <Tik boyut={24} />}</span>
+
+          <div className={s.telefonYeri}>
+            <TelefonMaketi etiket="Örnek müşteri telefonu" className={s.telefon}>
+              {/* Bütün ekranlar DOM'da; yalnız etkin olan görünür (geçiş yumuşak, metin her zaman okunur) */}
+              <div className={s.ekranKatmani} data-aktif={kare <= 1} aria-hidden={kare > 1}>
+                <div className={s.wpUst}><strong>Örnek Oto Servis</strong><small>WhatsApp</small></div>
+                <div className={s.sohbet}>
+                  <p className={`${s.balon} ${s.giden}`}>Usta merhaba, arabada durum ne?</p>
+                  <p className={`${s.balon} ${s.yeniBalon}`} data-gorunur={kare >= 1}>
+                    Teklifiniz hazır, bakmak için dokunun.
+                    <span className={s.linkKarti}>wafextr.xyz/takip/…</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className={s.ekranKatmani} data-aktif={kare === 2} aria-hidden={kare !== 2}>
+                <div className={s.teklifEkrani}>
+                  <strong className={s.teklifBaslik}>Onayınız bekleniyor</strong>
+                  <ul>
+                    {kalemFiyatlari.map((k) => (
+                      <li key={k.id}><span>{k.ad}</span><span>{k.fiyat}</span></li>
+                    ))}
+                  </ul>
+                  <span className={s.teklifToplam}>{toplam}</span>
+                  <span className={s.onayDugmesi}>Onaylıyorum</span>
+                </div>
+              </div>
+
+              <div className={s.ekranKatmani} data-aktif={kare === 3} aria-hidden={kare !== 3}>
+                <div className={s.takipEkrani}>
+                  <strong className={s.teklifBaslik}>Aracınızın durumu</strong>
+                  <ol>
+                    <li data-hal="bitti">Kabul edildi</li>
+                    <li data-hal="bitti">Onayınız alındı</li>
+                    <li data-hal="simdi">Serviste</li>
+                    <li>Hazır</li>
+                  </ol>
+                </div>
+              </div>
+            </TelefonMaketi>
+          </div>
         </div>
-        <p className={`${t.not} ${s.kenarNotu}`}>
-          Müşteri uygulama indirmez, link yeter <ElOku />
-        </p>
       </div>
 
-      <div ref={sahneRef} className={s.sahne} data-kare={KARELER[kare]}>
-        <PanelMaketi baslik="İş emri 2026-0142" className={s.panel}>
-          <div className={s.isBasi}>
-            <Plate plate={ORNEK_ARAC.plaka} size="sm" />
-            <span className={s.model}>{ORNEK_ARAC.model} · Ön frenden ses</span>
-            <span className={`${s.cip} ${durum.tur}`}>{onaylandi && <Tik boyut={14} />}{durum.metin}</span>
-          </div>
-          <ul className={s.kalemler}>
-            {kalemFiyatlari.map((k) => (
-              <li key={k.id}>
-                <span>{k.ad}</span>
-                <span>{k.fiyat}</span>
+      <div className={s.zemin}>
+        <div className={`${t.kap} ${s.adimCubugu}`}>
+          <ol className={s.adimlar}>
+            {ADIMLAR.map((a, i) => (
+              <li key={a}>
+                <button type="button" aria-current={kare === i ? 'step' : undefined}
+                  onClick={() => { setKare(i); setDurdu(true); }}>
+                  {a}
+                </button>
               </li>
             ))}
-          </ul>
-          <div className={s.panelAlt}>
-            <span>Toplam <strong>{toplam}</strong></span>
-            <span className={s.gonderDugmesi} aria-hidden="true">
-              <WhatsAppIcon /> Teklifi gönder
-            </span>
-          </div>
-        </PanelMaketi>
-
-        <TelefonMaketi etiket="Örnek müşteri telefonu" className={s.telefon}>
-          {/* Bütün ekranlar DOM'da; yalnız etkin olan görünür (geçiş yumuşak, metin her zaman okunur) */}
-          <div className={s.ekranKatmani} data-aktif={kare <= 1} aria-hidden={kare > 1}>
-            <div className={s.wpUst}>
-              <span className={s.wpAvatar} aria-hidden="true">ÖO</span>
-              <span>
-                <strong>Örnek Oto Servis</strong>
-                <small>WhatsApp</small>
-              </span>
-            </div>
-            <div className={s.sohbet}>
-              <p className={s.balon}>Aracınız kabul edildi. Durumunu bu linkten izleyebilirsiniz.<time>08:30</time></p>
-              <p className={`${s.balon} ${s.yeniBalon}`} data-gorunur={kare >= 1}>
-                Teklifiniz hazır, bakmak için dokunun.
-                <span className={s.linkKarti}>wafextr.xyz/takip/…</span>
-                <time>10:05</time>
-              </p>
-            </div>
-          </div>
-
-          <div className={s.ekranKatmani} data-aktif={kare === 2} aria-hidden={kare !== 2}>
-            <div className={s.teklifEkrani}>
-              <Plate plate={ORNEK_ARAC.plaka} size="sm" />
-              <strong className={s.teklifBaslik}>Teklif</strong>
-              <ul className={s.kucukKalemler}>
-                {ORNEK_TEKLIF.map((k) => (
-                  <li key={k.id}><Tik boyut={14} /> {k.ad}</li>
-                ))}
-              </ul>
-              <span className={s.teklifToplam}>{toplam}</span>
-              <span className={s.onayDugmesi} aria-hidden="true">Onaylıyorum</span>
-            </div>
-          </div>
-
-          <div className={s.ekranKatmani} data-aktif={kare === 3} aria-hidden={kare !== 3}>
-            <div className={s.onayEkrani}>
-              <span className={s.onayDaire}><Tik boyut={36} /></span>
-              <strong>Onaylandı</strong>
-              <span>Usta işe başlıyor. Durumu bu sayfadan izleyebilirsiniz.</span>
-            </div>
-          </div>
-        </TelefonMaketi>
-      </div>
-
-      <div className={s.adimCubugu}>
-        <ol className={s.adimlar}>
-          {ADIMLAR.map((a, i) => (
-            <li key={a}>
-              <button type="button" aria-current={kare === i ? 'step' : undefined}
-                onClick={() => { setKare(i); setDurdu(true); }}>
-                {a}
-              </button>
-            </li>
-          ))}
-        </ol>
-        {!sakin && (
-          <button type="button" className={s.oynat} onClick={() => setDurdu((d) => !d)}
-            aria-label={durdu ? 'Canlandırmayı oynat' : 'Canlandırmayı durdur'}>
-            {durdu ? <Oynat /> : <Durdur />}
-          </button>
-        )}
+          </ol>
+          {!sakin && (
+            <button type="button" className={s.oynat} onClick={() => setDurdu((d) => !d)}
+              aria-label={durdu ? 'Canlandırmayı oynat' : 'Canlandırmayı durdur'}>
+              {durdu ? <Oynat /> : <Durdur />}
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

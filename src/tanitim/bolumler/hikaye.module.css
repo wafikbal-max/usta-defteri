@@ -1,144 +1,81 @@
-.giris {
-  max-width: 44rem;
-}
+.hikaye { padding-bottom: 0; background: var(--marka-gok); }
+.giris { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
 
-.basliklar {
-  display: none;
-}
+.yolAlani { --yol: 104px; position: relative; margin-top: 40px; }
 
-.liste {
-  position: relative;
-  margin: 32px 0 0;
-  padding: 0;
-  list-style: none;
+/* Asfalt: iki yanda beyaz kenar çizgisi, ortada kesik şerit. Araç sağ şeritte (ekranda solda) iner. */
+.yol {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--yol);
+  background:
+    linear-gradient(var(--surface) 0 0) 6px 0 / 3px 100% no-repeat,
+    linear-gradient(var(--surface) 0 0) calc(100% - 6px) 0 / 3px 100% no-repeat,
+    repeating-linear-gradient(var(--surface) 0 26px, transparent 26px 52px) 50% 0 / 4px 100% no-repeat,
+    var(--marka-zemin);
 }
+.araba { position: sticky; z-index: 2; top: 42vh; width: 32px; margin-left: 14px; }
 
-/* Saat noktalarını birleştiren dikey çizgi */
-.liste::before {
+.liste { margin: 0; padding: 0; list-style: none; }
+
+.adim { position: relative; min-height: 250px; padding: 30px 0 40px calc(var(--yol) + 20px); }
+
+/* Dur çizgisi: araç geçince amber olur */
+.adim::before {
   content: '';
   position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 67px;
-  width: 2px;
-  background: repeating-linear-gradient(var(--border) 0 6px, transparent 6px 11px);
+  top: 26px;
+  left: 12px;
+  width: calc(var(--yol) - 24px);
+  height: 8px;
+  background: var(--surface);
+  transition: background-color 0.3s;
 }
+.adim[data-gorundu='true']::before { background: var(--marka-amber); }
 
-.adim {
-  position: relative;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 6px 16px;
-  padding: 18px 0;
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.adim[data-gorundu='false'] {
-  opacity: 0.5;
-  transform: translateY(8px);
-}
-
-.zaman {
-  grid-row: span 2;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
+/* Yola boyanmış saat */
 .saat {
-  font-size: 22px;
-  color: var(--blue);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.nokta {
-  position: relative;
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  margin-top: 4px;
-  border: 3px solid var(--bg);
-  border-radius: 50%;
-  background: var(--blue);
-  box-shadow: 0 0 0 1px var(--blue);
-}
-
-.adimBaslik {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
+  position: absolute;
+  top: 44px;
+  left: calc(var(--yol) / 2 + 3px);
+  width: calc(var(--yol) / 2 - 10px);
+  color: var(--surface);
+  font-family: var(--baslik);
+  font-size: 1.15rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  line-height: 1;
+  text-align: center;
 }
 
-.usta p {
-  margin: 0;
-  line-height: 1.55;
-}
+.usta h3 { font-family: var(--baslik); font-size: 2.6rem; font-weight: 800; line-height: 0.9; }
+.usta p { margin: 8px 0 0; font-weight: 500; }
+.kim { font-weight: 800; }
 
 .musteri {
-  position: relative;
-  max-width: 30rem;
-  margin: 6px 0 0;
-  padding: 10px 14px;
-  border-radius: 4px 14px 14px 14px;
-  background: var(--green-soft);
-  color: var(--text);
-  line-height: 1.5;
-}
-
-.gizliEtiket {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--surface);
 }
 
 @media (min-width: 900px) {
-  .basliklar,
+  .yolAlani { --yol: 200px; margin-top: 56px; }
+  .yol { left: 50%; margin-left: calc(var(--yol) / -2); }
+  .araba { width: 62px; margin-left: 24px; }
+
   .adim {
     display: grid;
-    grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 40px;
+    grid-template-columns: 1fr 1fr;
+    column-gap: calc(var(--yol) + 96px);
+    align-items: start;
+    min-height: 290px;
+    padding: 40px 0;
   }
+  .adim::before { left: calc(50% - var(--yol) / 2 + 14px); width: calc(var(--yol) - 28px); top: 52px; height: 12px; }
+  .saat { left: calc(50% + 4px); width: calc(var(--yol) / 2 - 14px); top: 80px; font-size: 2.2rem; }
 
-  .basliklar {
-    margin-top: 36px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 700;
-  }
-
-  .liste {
-    margin-top: 0;
-  }
-
-  .liste::before {
-    left: 87px;
-  }
-
-  .adim {
-    padding: 24px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  }
-
-  .zaman {
-    grid-row: auto;
-  }
-
-  .musteri {
-    margin: 0;
-    align-self: start;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .adim {
-    transition: none;
-  }
+  .usta { text-align: right; }
+  .usta h3 { font-size: 4.5rem; }
+  .usta p { max-width: 20em; margin: 10px 0 0 auto; font-size: 1.2rem; }
+  .musteri { justify-self: start; max-width: 20em; margin: 10px 0 0; padding: 20px 24px; font-size: 1.2rem; }
 }

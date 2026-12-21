@@ -1,30 +1,29 @@
 import { Plate } from '../../ui/Plate';
 import { useGorundu } from '../hareket';
 import { HIKAYE, ORNEK_ARAC } from '../icerik';
+import { ArabaUst } from './Cizimler';
 import t from '../tanitim.module.css';
 import s from './hikaye.module.css';
 
-/** Örnek bir aracın dükkândaki günü: her adımda ustanın yaptığı ve müşterinin gördüğü yan yana. */
+/**
+ * Bir aracın dükkândaki günü, yol üstünde. Yolun bir yanı usta, öbür yanı müşteri.
+ * Araç ekranın ortasında asılı kalır (position: sticky); sayfa kaydıkça yolda ilerler.
+ */
 export function GunHikayesi() {
   return (
-    <section id="gun-hikayesi" className={t.bolum} aria-labelledby="hikaye-baslik">
-      <div className={s.giris}>
-        <h2 id="hikaye-baslik" className={t.bolumBaslik}>Bir araç, bir gün</h2>
-        <p className={t.bolumAlt}>
-          Sabah bir araç geliyor: <Plate plate={ORNEK_ARAC.plaka} size="sm" /> {ORNEK_ARAC.model}, ön frenden ses var.
-          Akşama kadar neler oluyor, iki taraftan bakalım.
-        </p>
+    <section id="gun-hikayesi" className={`${t.bolum} ${s.hikaye}`} aria-labelledby="hikaye-baslik">
+      <div className={t.kap}>
+        <div className={s.giris}>
+          <h2 id="hikaye-baslik" className={t.bolumBaslik}>Bir araç, bir gün</h2>
+          <Plate plate={ORNEK_ARAC.plaka} size="lg" />
+        </div>
+        <div className={s.yolAlani}>
+          <div className={s.yol} aria-hidden="true"><ArabaUst className={s.araba} /></div>
+          <ol className={s.liste}>
+            {HIKAYE.map((a) => <Adim key={a.adim} {...a} />)}
+          </ol>
+        </div>
       </div>
-      <div className={s.basliklar} aria-hidden="true">
-        <span />
-        <span>Usta ne yapar</span>
-        <span>Müşteri ne görür</span>
-      </div>
-      <ol className={s.liste}>
-        {HIKAYE.map((a) => (
-          <Adim key={a.adim} {...a} />
-        ))}
-      </ol>
     </section>
   );
 }
@@ -33,15 +32,12 @@ function Adim({ saat, adim, usta, musteri }: (typeof HIKAYE)[number]) {
   const [ref, gorundu] = useGorundu<HTMLLIElement>();
   return (
     <li ref={ref} className={s.adim} data-gorundu={gorundu}>
-      <div className={s.zaman}>
-        <span className={`${t.elYazisi} ${s.saat}`}>{saat}</span>
-        <span className={s.nokta} aria-hidden="true" />
-      </div>
+      <time className={s.saat}>{saat}</time>
       <div className={s.usta}>
-        <h3 className={s.adimBaslik}>{adim}</h3>
-        <p><span className={s.gizliEtiket}>Usta: </span>{usta}</p>
+        <h3>{adim}</h3>
+        <p><span className={s.kim}>Siz: </span>{usta}</p>
       </div>
-      <p className={s.musteri}><span className={s.gizliEtiket}>Müşteri: </span>{musteri}</p>
+      <p className={s.musteri}><span className={s.kim}>Müşteriniz: </span>{musteri}</p>
     </li>
   );
 }

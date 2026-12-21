@@ -1,0 +1,46 @@
+.adimlar { display: grid; gap: 28px; margin: 44px 0 0; padding: 0; list-style: none; counter-reset: adim; }
+.adimlar li { position: relative; padding-left: 76px; counter-increment: adim; }
+.adimlar li::before {
+  content: counter(adim);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--marka-zemin);
+  color: var(--marka-amber);
+  font-family: var(--baslik);
+  font-size: 2rem;
+  font-weight: 800;
+}
+.adimlar h3 { font-family: var(--baslik); font-size: 2rem; font-weight: 800; }
+.adimlar p { margin: 4px 0 0; }
+
+.sss { padding-top: 0; }
+.soru { border-top: 3px solid var(--marka-zemin); }
+.soru:last-child { border-bottom: 3px solid var(--marka-zemin); }
+.soru summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  padding: 12px 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+.soru summary::-webkit-details-marker { display: none; }
+.soru p { max-width: 38em; margin: 0; padding: 0 44px 20px 0; }
+.arti { display: grid; flex: none; }
+.soru[open] .arti { transform: rotate(45deg); }
+
+@media (min-width: 900px) {
+  .adimlar { grid-template-columns: repeat(3, 1fr); gap: 40px; }
+  .sss > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 72px; align-items: start; }
+}

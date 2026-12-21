@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Capacitor } from '@capacitor/core';
 import { GirissizEkran } from '../src/giris/GirissizEkran';
+import { OZELLIKLER } from '../src/tanitim/icerik';
 import { TanitimSayfasi } from '../src/tanitim/TanitimSayfasi';
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: vi.fn(() => false) } }));
@@ -15,7 +16,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const baslik = { level: 1, name: /müşteriniz arabasını telefondan izlesin/i };
+const baslik = { level: 1, name: /müşteriniz telefondan izlesin/i };
 const bos = { sirketAdi: 'X', whatsapp: '', telefon: '', eposta: '' };
 
 it('web ana sayfasında oturumsuz ziyaretçi tanıtımı görür', async () => {
@@ -49,6 +50,9 @@ it('WhatsApp yoksa Demo düğmesi yok', () => {
   // Sayfa içi bağlantılar ("Nasıl çalışır?") kalır; dışarı giden iletişim bağlantısı olmaz
   const disari = screen.queryAllByRole('link').filter((a) => /^(https?:|tel:|mailto:)/.test(a.getAttribute('href') ?? ''));
   expect(disari).toHaveLength(0);
+  // Ulaşılamayacak bir şeye çağrı yok; asıl düğme denemeye götürür
+  expect(screen.queryByText(/Dükkânınıza gelelim/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'Müşteri gibi deneyin' }).getAttribute('href')).toBe('#dene');
 });
 
 it('WhatsApp varsa Demo bağlantısı hazır mesaj içerir', () => {
@@ -60,9 +64,10 @@ it('WhatsApp varsa Demo bağlantısı hazır mesaj içerir', () => {
 
 it('bütün bölümler ve Yakında etiketleri görünür', () => {
   render(h(MemoryRouter, null, h(TanitimSayfasi, {})));
-  for (const name of ['Bir araç, bir gün', 'Teklifi kendiniz onaylayın', 'Kâğıt defter mi, wafmobil mi?',
-    'Neler yapabilirsiniz', 'Eski programınızdan geçiş', 'Sık sorulanlar']) {
+  for (const name of ['Dükkânın bütün defteri tek yerde', 'Bir araç, bir gün', 'Teklifi kendiniz onaylayın',
+    'Eski programınızdan geçiş', 'Sık sorulanlar']) {
     screen.getByRole('heading', { level: 2, name });
   }
   expect(screen.getAllByText('Yakında')).toHaveLength(4);
+  for (const o of OZELLIKLER) screen.getByText(o.metin);
 });

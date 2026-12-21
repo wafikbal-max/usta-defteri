@@ -66,7 +66,8 @@ export function useGorundu<T extends Element>(): [RefObject<T | null>, boolean] 
           io.disconnect();
         }
       },
-      { threshold: 0.4 },
+      // Öğenin üstü ekranın ortasına gelince (yolda ilerleyen araç da orada durur)
+      { rootMargin: '0px 0px -50% 0px' },
     );
     io.observe(el);
     return () => io.disconnect();
