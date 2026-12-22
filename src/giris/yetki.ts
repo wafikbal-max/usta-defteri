@@ -18,8 +18,8 @@ export function useYetki(): Yetki {
 
 export type MenuOgesi = { yol: string; etiket: string; ikon: string; esles: string[] };
 
-/** kasa: kasa yetkisi ister · sahip: yalnız sahip (demoda yok) · bulut: talep/randevu, demoda yok */
-const MENU: (MenuOgesi & { kasa?: true; sahip?: true; bulut?: true })[] = [
+/** kasa: kasa yetkisi ister · sahip: yalnız sahip (demoda yok) · bulut: talep/randevu, demoda yok · platform: yalnız wafmobil yöneticisi */
+const MENU: (MenuOgesi & { kasa?: true; sahip?: true; bulut?: true; platform?: true })[] = [
   { yol: '/', etiket: 'Bugün', ikon: 'bugun', esles: ['/'] },
   { yol: '/talepler', etiket: 'Talepler', ikon: 'talep', esles: ['/talepler', '/talep'], bulut: true },
   { yol: '/randevular', etiket: 'Randevular', ikon: 'randevu', esles: ['/randevular'], bulut: true },
@@ -33,10 +33,11 @@ const MENU: (MenuOgesi & { kasa?: true; sahip?: true; bulut?: true })[] = [
   { yol: '/dukkan/kasa', etiket: 'Kasa', ikon: 'kasa', esles: ['/dukkan/kasa'], kasa: true },
   { yol: '/ayarlar', etiket: 'Ayarlar', ikon: 'ayar', esles: ['/ayarlar'] },
   { yol: '/ayarlar/calisanlar', etiket: 'Çalışanlar', ikon: 'calisan', esles: ['/ayarlar/calisanlar'], sahip: true },
+  { yol: '/demo-talepleri', etiket: 'Demo talepleri', ikon: 'demo', esles: ['/demo-talepleri'], platform: true },
 ];
 
-export function panelMenusu(y: Yetki): MenuOgesi[] {
-  return MENU.filter((o) => (!o.kasa || y.kasaGorur) && (!o.sahip || (y.rol === 'sahip' && !y.demo)) && (!o.bulut || !y.demo)).map(
+export function panelMenusu(y: Yetki, platformYoneticisi = false): MenuOgesi[] {
+  return MENU.filter((o) => (!o.kasa || y.kasaGorur) && (!o.sahip || (y.rol === 'sahip' && !y.demo)) && (!o.bulut || !y.demo) && (!o.platform || platformYoneticisi)).map(
     ({ yol, etiket, ikon, esles }) => ({ yol, etiket, ikon, esles }),
   );
 }

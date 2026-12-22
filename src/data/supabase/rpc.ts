@@ -95,6 +95,7 @@ const ANAHTAR_METINLERI: Record<string, string> = {
   arac_size_ait_degil: 'Bu araç bu müşteriye ait değil.',
   randevu_durumu_uygun_degil: 'Bu randevu için bu işlem artık yapılamaz.',
   musteri_kaydi_yok: 'Müşteri kaydı bulunamadı.',
+  demo_talebi_bulunamadi: 'Demo talebi bulunamadı.',
 };
 
 const OTURUM_DOLDU = 'Oturumunuzun süresi doldu. Yeniden giriş yapın.';

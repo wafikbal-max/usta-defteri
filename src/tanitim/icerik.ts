@@ -61,9 +61,7 @@ export const SSS: { soru: string; cevap: string }[] = [
 ];
 
 export const KAPANIS = {
-  baslik: 'Dükkânınıza gelelim, birlikte kuralım.',
-  /** İletişim bilgisi girilmemişse: ulaşılamayacak bir şeye çağırmayız */
-  iletisimsizBaslik: 'Önce siz deneyin.',
+  baslik: 'Numaranızı bırakın, sizi arayalım.',
 };
 
 export const ORNEK_ARAC = { plaka: '42 ABC 123', model: 'Fiat Egea', sikayet: 'Ön frenden ses' };

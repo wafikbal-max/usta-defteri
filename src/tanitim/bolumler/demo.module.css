@@ -1,0 +1,90 @@
+/* "Demo isteyin": geniş ekranda sağdan gelen çekmece, telefonda alttan tam genişlik */
+.cekmece {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(480px, 100%);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--lacivert);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cekmece::backdrop { background: rgb(6 13 27 / 0.62); }
+
+.govde { min-height: 100%; }
+
+.ust {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 24px;
+  background: var(--marka-amber);
+}
+.ust h2 {
+  font-family: var(--baslik);
+  font-weight: 800;
+  font-size: 2.4rem;
+  line-height: 1;
+}
+/* Odak yalnız ekran okuyucu ve klavye sırası için buraya gelir; halka gerekmez */
+.ust h2:focus-visible,
+.sonuc p:focus-visible { outline: none; }
+.kapat {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lacivert);
+  font-size: 32px;
+  line-height: 1;
+}
+.kapat:hover { background: var(--marka-krem); }
+
+.form,
+.sonuc {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px calc(28px + env(safe-area-inset-bottom));
+}
+/* Alan çerçevesi beyaz üstünde 3:1 kontrast */
+.form { --border: #7c8aa0; }
+.aciklama { margin: 0; font-weight: 600; }
+.form input:not([type='checkbox']),
+.form select { min-height: 52px; }
+.form input:focus-visible,
+.form select:focus-visible,
+.form textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+.form a { color: var(--blue); font-weight: 700; }
+.form button:disabled { opacity: 0.65; }
+
+.hata {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--red) 10%, var(--surface));
+  color: var(--red);
+  font-weight: 700;
+}
+
+.sonuc p { margin: 0; font-size: 1.25rem; }
+.sonuc strong { display: block; margin-bottom: 4px; font-size: 1.5rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cekmece[open] { animation: gel 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes gel { from { transform: translateX(100%); } }
+}
+@media (max-width: 480px) {
+  .ust { padding-left: 16px; }
+  .form,
+  .sonuc { padding-inline: 16px; }
+}

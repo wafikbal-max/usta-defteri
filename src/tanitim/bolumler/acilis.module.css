@@ -15,7 +15,7 @@
 
 .metin { padding-block: 18px 22px; }
 .metin p { max-width: 32em; margin: 0; font-weight: 500; }
-.metin a { width: 100%; margin-top: 18px; }
+.eylem { display: grid; gap: 10px; margin-top: 18px; }
 .metin .not { margin-top: 12px; font-weight: 700; }
 
 /* ---- Dükkân: lift, araç, iş emri ---- */
@@ -228,7 +228,7 @@
 @media (min-width: 620px) {
   /* İkinci satır masaüstünde tek satıra sığacak en büyük boy */
   .baslik { font-size: clamp(3.6rem, 7.6vw, 6.1rem); }
-  .metin a { width: auto; }
+  .eylem { display: flex; flex-wrap: wrap; }
   .dukkan { max-width: 560px; margin-inline: auto; }
   .fis { width: 300px; }
   .adimlar { grid-template-columns: repeat(4, 1fr); }
@@ -247,7 +247,7 @@
 @media (min-width: 1000px) {
   .sahne { grid-template-columns: minmax(0, 250px) minmax(0, 1fr) 264px; gap: 24px; margin-top: 14px; }
   .metin { grid-column: auto; align-self: start; padding-block: 8px 32px; }
-  .metin a { margin-top: 24px; }
+  .eylem { margin-top: 24px; }
   .telefon { height: 432px; }
   .ulak { top: 42%; left: 60%; }
 }

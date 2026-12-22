@@ -85,6 +85,7 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   müşteri telefonu, takım panosu, yolda ilerleyen araç, damgalı teklif denemesi. Sayfa sistemin koyu modundan bağımsız. Kâğıt defter
   karşılaştırması ve Caveat yazı tipi kaldırıldı. `iletisim.ts` boşken asıl düğme denemeye gider; **WhatsApp numarası girilince**
   "Demo isteyin" olur.
+- **22.12.2026** — "Demo isteyin" artık form: `demo-talebi` Edge Function → `demo_talepleri` (`supabase/demo.sql`), isteğe bağlı Resend e-postası; talepleri yalnız platform yöneticisi panelde görür (**Demo talepleri**). Kayıtlar 12 ay sonra silinir. Canlıya almadan önce KURULUM.md'deki adımlar yapılır ve `/gizlilik` sayfasındaki "Doldurulacak" alanları (`GizlilikSayfasi.tsx`, `iletisim.ts`) doldurulur.
 
 ## Açık sorular
 

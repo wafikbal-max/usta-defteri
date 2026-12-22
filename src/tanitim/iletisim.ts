@@ -1,3 +1,4 @@
+// Demo talebi formdan gelir (demoTalebi.ts); buradaki bilgiler yalnız alt bilgide görünür.
 // Kullanıcı gerçek bilgileri verince doldurulur. Numaralar 90 ile başlayan rakamlardan oluşur.
 export interface Iletisim {
   sirketAdi: string;

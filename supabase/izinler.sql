@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → bakim → izinler (hepsi).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → bakim → demo → izinler (hepsi).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -85,3 +85,7 @@ revoke execute on function kendi_kaydi_ac(uuid, text, text, text) from authentic
 -- Bakım iç yardımcısı (bakim.sql): yalnız bakım fonksiyonlarının içinden
 revoke execute on function j_bakim(bakimlar) from authenticated;
 revoke execute on function arac_km_ozeti(uuid, date) from authenticated;
+-- Demo talepleri (demo.sql): yazma yalnız Edge Function demo-talebi (service_role); tabloya istemci hiç dokunmaz
+revoke all on demo_talepleri, demo_istek_sayaci from authenticated;
+revoke execute on function demo_talebi_kaydet(text, jsonb) from authenticated;
+revoke execute on function demo_eskileri_sil() from authenticated;

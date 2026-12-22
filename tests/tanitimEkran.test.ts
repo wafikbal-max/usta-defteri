@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Capacitor } from '@capacitor/core';
 import { GirissizEkran } from '../src/giris/GirissizEkran';
 import { OZELLIKLER } from '../src/tanitim/icerik';
+import { GizlilikSayfasi, VERI_SORUMLUSU } from '../src/tanitim/GizlilikSayfasi';
 import { TanitimSayfasi } from '../src/tanitim/TanitimSayfasi';
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: vi.fn(() => false) } }));
@@ -44,22 +45,82 @@ it.each([
   expect(screen.queryByRole('heading', baslik)).toBeNull();
 });
 
-it('WhatsApp yoksa Demo düğmesi yok', () => {
+it('iletişim bilgisi yoksa dışarı giden bağlantı yok; demo formu ve deneme bağlantısı var', () => {
   render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim: bos })));
-  expect(screen.queryByText('Demo isteyin')).toBeNull();
-  // Sayfa içi bağlantılar ("Nasıl çalışır?") kalır; dışarı giden iletişim bağlantısı olmaz
   const disari = screen.queryAllByRole('link').filter((a) => /^(https?:|tel:|mailto:)/.test(a.getAttribute('href') ?? ''));
   expect(disari).toHaveLength(0);
-  // Ulaşılamayacak bir şeye çağrı yok; asıl düğme denemeye götürür
-  expect(screen.queryByText(/Dükkânınıza gelelim/)).toBeNull();
+  // Üst şerit, açılış, kapanış
+  expect(screen.getAllByRole('button', { name: 'Demo isteyin' })).toHaveLength(3);
   expect(screen.getByRole('link', { name: 'Müşteri gibi deneyin' }).getAttribute('href')).toBe('#dene');
+  expect(screen.getByRole('link', { name: 'Gizlilik' }).getAttribute('href')).toBe('/gizlilik');
 });
 
-it('WhatsApp varsa Demo bağlantısı hazır mesaj içerir', () => {
-  const iletisim = { ...bos, whatsapp: '905550000000' };
-  render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim })));
-  expect(screen.getAllByRole('link', { name: /Demo isteyin/ })[0].getAttribute('href'))
-    .toMatch(/^https:\/\/wa\.me\/905550000000\?text=Merhaba/);
+it('WhatsApp numarası girilirse alt bilgide görünür', () => {
+  render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim: { ...bos, whatsapp: '905550000000' } })));
+  expect(screen.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/905550000000\?text=Merhaba/);
+});
+
+describe('demo formu', () => {
+  const doldur = () => {
+    const yaz = (etiket: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(etiket), { target: { value } });
+    yaz('Adınız soyadınız', 'Deneme Usta');
+    yaz('Dükkânın adı', 'Deneme Oto');
+    yaz('Cep telefonu', '0555 000 00 01');
+    yaz('Şehir', 'Konya');
+    yaz('Ne iş yapıyorsunuz?', 'tamirci');
+    fireEvent.click(screen.getByRole('checkbox', { name: /açık rıza/ }));
+  };
+  const ac = () => {
+    render(h(MemoryRouter, null, h(TanitimSayfasi, { iletisim: bos })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Demo isteyin' })[0]);
+    screen.getByRole('dialog', { name: 'Demo isteyin' });
+  };
+  const gonder = () => fireEvent.submit(screen.getByRole('button', { name: 'Demo iste' }).closest('form')!);
+  beforeEach(() => {
+    // jsdom'da modal açma yoksa en basit karşılığı
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event('close')); };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gönderilir ve başarı mesajı çıkar', async () => {
+    const f = vi.fn(async (_u: string, _a: RequestInit) => new Response('{"tamam":true}'));
+    vi.stubGlobal('fetch', f);
+    ac();
+    doldur();
+    gonder();
+    expect((await screen.findByRole('status')).textContent).toMatch(/Talebiniz bize ulaştı/);
+    expect(JSON.parse(f.mock.calls[0][1].body as string)).toMatchObject({ dukkanAdi: 'Deneme Oto', meslek: 'tamirci', kvkk: true, webSitesi: '' });
+  });
+
+  it('hata olursa mesaj çıkar, yazılanlar durur; kapatıp açınca da silinmez', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    ac();
+    doldur();
+    gonder();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/gönderilemedi/);
+    fireEvent.click(screen.getByRole('button', { name: 'Kapat' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Demo isteyin' })[1]);
+    expect((screen.getByLabelText('Dükkânın adı') as HTMLInputElement).value).toBe('Deneme Oto');
+  });
+
+  it('onay kutusu işaretsizse istek gitmez', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    ac();
+    doldur();
+    fireEvent.click(screen.getByRole('checkbox', { name: /açık rıza/ }));
+    gonder();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/onay kutusunu/);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+it('gizlilik metni: boş veri sorumlusu alanları işaretli', () => {
+  render(h(MemoryRouter, null, h(GizlilikSayfasi)));
+  expect(screen.getAllByText(/^Doldurulacak:/)).toHaveLength(Object.values(VERI_SORUMLUSU).filter((v) => !v).length);
 });
 
 it('bütün bölümler ve Yakında etiketleri görünür', () => {

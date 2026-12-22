@@ -22,7 +22,7 @@ const kalemFiyatlari = ORNEK_TEKLIF.map((k) => ({ ...k, fiyat: formatMoney(total
  * Dört karelik döngü: teklif yazılır → WhatsApp'a link düşer → müşteri onaylar → araç lifte kalkar.
  * Hareket azaltılmışsa döngü yoktur, son kare durağan gösterilir.
  */
-export function AcilisSahnesi({ demo }: { demo: string | null }) {
+export function AcilisSahnesi({ demoIste }: { demoIste: () => void }) {
   const sakin = useHareketAzalt();
   const [sahneRef, ekranda] = useEkranda<HTMLDivElement>();
   const [secilenKare, setKare] = useState<number | null>(null);
@@ -55,11 +55,10 @@ export function AcilisSahnesi({ demo }: { demo: string | null }) {
         <div ref={sahneRef} className={s.sahne} data-kare={KARELER[kare]}>
           <div className={s.metin}>
             <p>{ACILIS.metin}</p>
-            {demo ? (
-              <a className={`${t.dugme} ${t.lacivert}`} href={demo}><WhatsAppIcon /> Demo isteyin</a>
-            ) : (
-              <a className={`${t.dugme} ${t.lacivert}`} href="#dene">Müşteri gibi deneyin</a>
-            )}
+            <div className={s.eylem}>
+              <button type="button" className={`${t.dugme} ${t.lacivert}`} onClick={demoIste}>Demo isteyin</button>
+              <a className={`${t.dugme} ${t.cerceve}`} href="#dene">Müşteri gibi deneyin</a>
+            </div>
             <p className={s.not}>{ACILIS.not}</p>
           </div>
 

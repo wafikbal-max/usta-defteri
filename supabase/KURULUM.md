@@ -1,6 +1,6 @@
 # Veritabanı kurulumu
 
-Usta Defteri'nin Supabase veritabanı on iki SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
+Usta Defteri'nin Supabase veritabanı on üç SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
 
 ## Supabase SQL Editor'de sıra
 
@@ -15,7 +15,8 @@ Usta Defteri'nin Supabase veritabanı on iki SQL dosyasından oluşur. Hepsi tek
 9. `kayit.sql` — müşterinin dükkân koduyla kendi kendine kaydı, ustanın onay listesi ve reddetme
 10. `aktarim.sql` — eski programdan (Progratik) müşteri ve araç aktarımı (yalnız dükkân sahibi)
 11. `bakim.sql` — bakım kayıtları, yaklaşan muayene/sigorta/kasko/bakım listesi, hatırlatma kaydı
-12. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
+12. `demo.sql` — tanıtım sayfasından gelen demo talepleri (yalnız platform yöneticisi görür)
+13. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 
@@ -75,6 +76,22 @@ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    and has_function_privilege('authenticated', p.oid, 'execute') order by 1;
 -- Beklenen: calisan_davet_et (calisan_davet_kontrol / calisan_davet_kullan listede OLMAMALI)
 ```
+
+## Demo talepleri: `demo-talebi` Edge Function
+
+Aynı yolla `demo-talebi` adında bir fonksiyon aç; `supabase/functions/demo-talebi/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`)
+yükle; **Enforce JWT verification kapalı** (ziyaretçinin hesabı yok). Önce `demo.sql` ve `izinler.sql` çalışmış olmalı.
+
+Yeni talep e-postayla haber verilsin istenirse **Edge Functions → Secrets**'a iki değer eklenir (koda ya da `.env`'e yazılmaz):
+
+- `RESEND_API_KEY` — resend.com hesabından alınan anahtar (yalnız gönderme yetkili)
+- `DEMO_BILDIRIM_EPOSTA` — haberin gideceği adres. Gönderen `onboarding@resend.dev` olduğu için Resend yalnız **Resend hesabının
+  kendi e-postasına** gönderir; başka adres için Resend'de alan adı doğrulanıp `index.ts`'deki `from` değiştirilir.
+
+İkisi de yoksa ya da e-posta gitmezse talep yine kaydedilir ve panelde **Demo talepleri**nde görünür. Bu ekranı yalnız
+`platform_yoneticileri` tablosundaki hesap görür; panele girebilmesi için hesabın en az bir dükkâna üye olması da gerekir.
+Talepler 12 ay sonra kendiliğinden silinir. Biri verisinin silinmesini isterse SQL Editor'de:
+`delete from demo_talepleri where telefon = '905XXXXXXXXX';`
 
 ## Müşteri daveti: QR için uygulama linki
 

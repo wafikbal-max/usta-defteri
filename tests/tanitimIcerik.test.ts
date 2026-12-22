@@ -26,7 +26,7 @@ describe('tanıtım içeriği doğruluk kuralı', () => {
       ...ACILIS.baslik, ACILIS.metin, ACILIS.not,
       GECIS.baslik, GECIS.metin, ...GECIS.adimlar.flatMap((a) => [a.baslik, a.metin]),
       ...SSS.flatMap((s) => [s.soru, s.cevap]),
-      KAPANIS.baslik, KAPANIS.iletisimsizBaslik,
+      KAPANIS.baslik,
     ].join(' ');
     expect(hepsi).not.toMatch(/%\s?\d|\d\s?%|\d+\s?\+|yıldız/);
     // süre ya da hız sözü yok (dayanağı yok)

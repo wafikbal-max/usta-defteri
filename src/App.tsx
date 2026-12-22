@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { CreditScreen } from './screens/credit/CreditScreen';
 import { ReceiptScreen } from './screens/receipt/ReceiptScreen';
@@ -26,6 +27,7 @@ import { EskiKayitAktarma } from './panel/EskiKayitAktarma';
 import { AraclarSayfasi } from './panel/AraclarSayfasi';
 import { MusteriDetaySayfasi } from './panel/MusteriDetaySayfasi';
 import { TaleplerSayfasi } from './panel/TaleplerSayfasi';
+import { DemoTalepleriSayfasi } from './panel/DemoTalepleriSayfasi';
 import { TalepDetaySayfasi } from './panel/TalepDetaySayfasi';
 import { RandevularSayfasi } from './panel/RandevularSayfasi';
 import { RandevuAyarlariSayfasi } from './panel/RandevuAyarlariSayfasi';
@@ -39,6 +41,8 @@ import { TabBar } from './ui/Layout';
 import { YaklasanlarSayfasi } from './screens/yaklasanlar/YaklasanlarSayfasi';
 import s from './App.module.css';
 
+const GizlilikSayfasi = lazy(() => import('./tanitim/GizlilikSayfasi'));
+
 export function App() {
   return (
     <BrowserRouter>
@@ -51,6 +55,8 @@ export function App() {
           <Route path="/takip/:token" element={<TrackingScreen />} />
           {/* Girişsiz: çalışan davet koduyla katılır */}
           <Route path="/calisan-katil" element={<CalisanKatil />} />
+          {/* Girişsiz: demo formunun gizlilik metni */}
+          <Route path="/gizlilik" element={<Suspense fallback={<div />}><GizlilikSayfasi /></Suspense>} />
 
           {/* Diğer her şey oturum durumuna göre: demo/usta → uygulama, değilse giriş ekranları */}
           <Route element={<OturumKapisi />}>
@@ -80,6 +86,7 @@ export function App() {
             <Route path="/dukkan/parcaci/:id" element={<SupplierDetailScreen />} />
             <Route path="/ayarlar" element={<SettingsScreen />} />
             <Route path="/ayarlar/calisanlar" element={<CalisanlarSayfasi />} />
+            <Route path="/demo-talepleri" element={<DemoTalepleriSayfasi />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           </Route>

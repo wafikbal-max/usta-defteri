@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { repo } from '../data/repo';
 import { useOturum } from '../giris/oturum';
+import { usePlatformYoneticisi } from '../giris/platform';
 import { panelMenusu, useYetki, type MenuOgesi } from '../giris/yetki';
 import { useQuery } from '../hooks/useQuery';
 import s from './panel.module.css';
@@ -23,7 +24,7 @@ export function PanelKabugu({ rozetler }: { rozetler?: Partial<Record<string, nu
   const yetki = useYetki();
   const { pathname } = useLocation();
   const { data: dukkan } = useQuery(() => repo.getShop(), []);
-  const menu = panelMenusu(yetki);
+  const menu = panelMenusu(yetki, usePlatformYoneticisi());
   const aktif = aktifOge(menu, pathname);
 
   return (

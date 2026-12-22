@@ -12,6 +12,7 @@ import { useAction, useConfirm } from '../../ui/feedback';
 import { Field, Row, Segmented, TextArea, TextInput } from '../../ui/Fields';
 import { Card, Screen, Section } from '../../ui/Layout';
 import { useOturum } from '../../giris/oturum';
+import { usePlatformYoneticisi } from '../../giris/platform';
 import { getTheme, setTheme, type ThemeChoice } from '../../theme';
 import s from '../screens.module.css';
 
@@ -19,6 +20,7 @@ export function SettingsScreen() {
   const run = useAction();
   const confirm = useConfirm();
   const oturum = useOturum();
+  const platformYoneticisi = usePlatformYoneticisi();
   const navigate = useNavigate();
   const { data: templates = [] } = useQuery(() => repo.listTemplates(), []);
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
@@ -110,6 +112,11 @@ export function SettingsScreen() {
               </Button>
               <MedyaAlani />
             </>
+          )}
+          {platformYoneticisi && (
+            <Button block onClick={() => navigate('/demo-talepleri')}>
+              Demo talepleri
+            </Button>
           )}
           <Button block onClick={() => void run(() => oturum.cikis())}>
             Çıkış yap
