@@ -1,5 +1,5 @@
-// Demo talebi formdan gelir (demoTalebi.ts); buradaki bilgiler yalnız alt bilgide görünür.
-// Kullanıcı gerçek bilgileri verince doldurulur. Numaralar 90 ile başlayan rakamlardan oluşur.
+// Demo talebi formdan gelir (demoTalebi.ts); buradaki bilgiler alt bilgide, deneme şeridinde
+// ve gizlilik metninde görünür. Numaralar 90 ile başlayan rakamlardan oluşur.
 export interface Iletisim {
   sirketAdi: string;
   whatsapp: string;
@@ -9,9 +9,9 @@ export interface Iletisim {
 
 export const ILETISIM: Iletisim = {
   sirketAdi: 'wafmobil',
-  whatsapp: '',
-  telefon: '',
-  eposta: '',
+  whatsapp: '905425504777',
+  telefon: '905425504777',
+  eposta: 'ikbal@wafextr.com',
 };
 
 export function demoWhatsAppLinki({ whatsapp }: Iletisim): string | null {
