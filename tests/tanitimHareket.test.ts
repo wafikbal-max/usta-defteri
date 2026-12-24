@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createElement as h } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { AcilisSahnesi } from '../src/tanitim/bolumler/AcilisSahnesi';
@@ -28,13 +29,13 @@ it('IntersectionObserver yoksa hikâye adımları görünür sayılır', () => {
 
 it('hareket azaltılmışsa açılış son karede durur', () => {
   window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
-  const { container } = render(h(AcilisSahnesi, { demoIste: () => {} }));
+  const { container } = render(h(MemoryRouter, null, h(AcilisSahnesi, { demoIste: () => {} })));
   expect(container.querySelector('[data-kare]')?.getAttribute('data-kare')).toBe('yesil');
   expect(screen.getAllByText(/Onaylandı/).length).toBeGreaterThan(0);
 });
 
 it('açılış WhatsApp mesajı gösterir, bildirim demez', () => {
-  const { container } = render(h(AcilisSahnesi, { demoIste: () => {} }));
+  const { container } = render(h(MemoryRouter, null, h(AcilisSahnesi, { demoIste: () => {} })));
   const metin = container.textContent ?? '';
   expect(metin).toMatch(/WhatsApp/);
   expect(metin).toMatch(/Teklifiniz hazır/);
@@ -50,7 +51,7 @@ it('sayfa açıkken hareket azaltma açılırsa döngü durur ve son kare göste
   })) as never;
   vi.useFakeTimers();
   try {
-    const { container } = render(h(AcilisSahnesi, { demoIste: () => {} }));
+    const { container } = render(h(MemoryRouter, null, h(AcilisSahnesi, { demoIste: () => {} })));
     const sahne = () => container.querySelector('[data-kare]')?.getAttribute('data-kare');
     expect(sahne()).toBe('gonder');
     act(() => dinleyici?.({ matches: true }));
@@ -65,7 +66,7 @@ it('sayfa açıkken hareket azaltma açılırsa döngü durur ve son kare göste
 it('WhatsApp balonu mesaj karesinde görünür katmanda', () => {
   vi.useFakeTimers();
   try {
-    const { container } = render(h(AcilisSahnesi, { demoIste: () => {} }));
+    const { container } = render(h(MemoryRouter, null, h(AcilisSahnesi, { demoIste: () => {} })));
     act(() => { vi.advanceTimersByTime(3000); });
     const aktif = container.querySelector('[data-aktif="true"]');
     expect(aktif?.textContent).toMatch(/Teklifiniz hazır/);

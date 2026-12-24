@@ -1,6 +1,6 @@
 # Veritabanı kurulumu
 
-Usta Defteri'nin Supabase veritabanı on üç SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
+Usta Defteri'nin Supabase veritabanı on dört SQL dosyasından oluşur. Hepsi tekrar çalıştırılabilir; bir dosyayı değiştirdikten sonra **hepsini sırayla** yeniden çalıştırmak güvenlidir.
 
 ## Supabase SQL Editor'de sıra
 
@@ -16,7 +16,8 @@ Usta Defteri'nin Supabase veritabanı on üç SQL dosyasından oluşur. Hepsi te
 10. `aktarim.sql` — eski programdan (Progratik) müşteri ve araç aktarımı (yalnız dükkân sahibi)
 11. `bakim.sql` — bakım kayıtları, yaklaşan muayene/sigorta/kasko/bakım listesi, hatırlatma kaydı
 12. `demo.sql` — tanıtım sayfasından gelen demo talepleri (yalnız platform yöneticisi görür)
-13. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
+13. `deneme.sql` — 14 günlük ücretsiz deneme: kendi kendine dükkân açma (yalnız `dukkan-ac` fonksiyonu çağırır)
+14. `izinler.sql` — en son: girişsiz erişimi kapatır, yalnız takip sayfasını açar
 
 Her dosyanın tamamını SQL Editor'e yapıştırıp **Run** de. Hata çıkarsa sonrakine geçme.
 
@@ -118,3 +119,30 @@ npm --prefix supabase/test test
 
 Her rol (sahip, çalışan, kasa yetkilisi, başka dükkân, müşteri, girişsiz) için görebilir/göremez testleri çalışır.
 İlk çalıştırmadan önce `npm --prefix supabase/test install` gerekir (PGlite yalnız `supabase/test` içine kurulur).
+
+## Ücretsiz deneme: `dukkan-ac` Edge Function
+
+`dukkan-ac` adında fonksiyon aç; `supabase/functions/dukkan-ac/` içindeki **iki dosyayı** (`index.ts`, `mantik.ts`) yükle;
+**Enforce JWT verification kapalı**. Herkese açık kayıt **kapalı kalır** (hesabı fonksiyon açar).
+Sıra: önce bütün SQL dosyaları, sonra fonksiyon, en son web sitesi.
+
+Ödeyen dükkânı süresiz yapmak (SQL Editor):
+
+```sql
+update dukkanlar set deneme_bitis = null where kod = 'ABC123';
+```
+
+Deneme dükkânları:
+
+```sql
+select ad, kod, telefon, deneme_bitis from dukkanlar where deneme_bitis is not null order by deneme_bitis;
+```
+
+Deneme dükkânında günde en çok 10 müşteri daveti üretilebilir; ücretliye geçince sınır kalkar.
+
+Biri deneme verisinin silinmesini isterse (SQL Editor), sonra **Authentication → Users**'tan hesabını sil:
+
+```sql
+delete from dukkanlar where id in (select acilan_dukkan from deneme_kayitlari where telefon = '905XXXXXXXXX');
+delete from deneme_kayitlari where telefon = '905XXXXXXXXX';
+```

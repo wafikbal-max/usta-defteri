@@ -20,6 +20,8 @@ create table if not exists dukkanlar (
   olusturma timestamptz not null default now(),
   guncelleme timestamptz not null default now()
 );
+-- Ücretsiz deneme bitişi; boş = süresiz (mevcut dükkânlar)
+alter table dukkanlar add column if not exists deneme_bitis timestamptz;
 
 create table if not exists dukkan_ayarlari (
   dukkan_id uuid primary key references dukkanlar on delete cascade,

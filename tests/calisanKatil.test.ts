@@ -96,3 +96,11 @@ describe('calisanKatil', () => {
     expect(r).toEqual({ durum: 400, govde: { hata: 'davet_gecersiz' } });
   });
 });
+
+describe('süresi biten dükkân', () => {
+  it('abonelik_pasif → 403, sunucu hatası değil', async () => {
+    const b = sahte();
+    b.davetiKullan.mockRejectedValueOnce(new Error('abonelik_pasif'));
+    expect(await calisanKatil(girdi, b)).toEqual({ durum: 403, govde: { hata: 'abonelik_pasif' } });
+  });
+});

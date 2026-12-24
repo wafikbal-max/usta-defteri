@@ -10,7 +10,7 @@ import { supabaseCanlilik } from '../data/supabase/canlilik';
 import { supabaseRpc } from '../data/supabase/rpc';
 import { supabase } from './istemci';
 
-export type Uyelik = { dukkanId: string; dukkanAdi: string; rol: 'sahip' | 'calisan'; kasaGorur: boolean; ad?: string | null };
+export type Uyelik = { dukkanId: string; dukkanAdi: string; rol: 'sahip' | 'calisan'; kasaGorur: boolean; ad?: string | null; denemeBitis?: string | null };
 export type MusteriKaydi = {
   musteriId: string;
   dukkanId: string;
@@ -80,6 +80,8 @@ export function calisanHatasiniCevir(kodVeyaMesaj: string): string {
       return 'E-posta geçersiz.';
     case 'davet_gecersiz':
       return 'Kod ya da e-posta yanlış. Dükkân sahibinden yeni kod isteyin.';
+    case 'abonelik_pasif':
+      return 'Bu dükkânın kullanım süresi dolmuş. Dükkân sahibine bildirin.';
     case 'sifre_yanlis':
       return 'Bu e-postayla hesabınız var: mevcut şifrenizi yazın.';
     case 'cok_deneme':

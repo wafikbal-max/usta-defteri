@@ -86,6 +86,7 @@ Projenin hafızası. Kararlar tarihle, kısa satırlarla eklenir. Çelişki vars
   karşılaştırması ve Caveat yazı tipi kaldırıldı. `iletisim.ts` boşken asıl düğme denemeye gider; **WhatsApp numarası girilince**
   "Demo isteyin" olur.
 - **22.12.2026** — "Demo isteyin" artık form: `demo-talebi` Edge Function → `demo_talepleri` (`supabase/demo.sql`), isteğe bağlı Resend e-postası; talepleri yalnız platform yöneticisi panelde görür (**Demo talepleri**). Kayıtlar 12 ay sonra silinir. Canlıya almadan önce KURULUM.md'deki adımlar yapılır ve `/gizlilik` sayfasındaki "Doldurulacak" alanları (`GizlilikSayfasi.tsx`, `iletisim.ts`) doldurulur.
+- **24.12.2026** — **14 günlük ücretsiz deneme** (`ucretsiz-deneme` dalı): usta web'de `/ucretsiz-dene`'den kendi dükkânını açar; süre dolunca salt okunur (`dukkanlar.deneme_bitis`, boş = süresiz). **Uygulamada ve sitede ödeme ekranı yok** (kullanıcı kararı); ücretliye geçirme SQL ile. E-posta doğrulaması yok. Canlıya: SQL dosyaları sırayla (`deneme.sql` dahil) → `dukkan-ac` fonksiyonu (Enforce JWT kapalı), `calisan-katil` yeniden yüklenir → web; önce `/gizlilik` alanları ve `iletisim.ts` doldurulur.
 
 ## Açık sorular
 

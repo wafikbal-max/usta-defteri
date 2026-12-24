@@ -51,6 +51,8 @@ it('iletişim bilgisi yoksa dışarı giden bağlantı yok; demo formu ve deneme
   expect(disari).toHaveLength(0);
   // Üst şerit, açılış, kapanış
   expect(screen.getAllByRole('button', { name: 'Demo isteyin' })).toHaveLength(3);
+  const deneme = screen.getAllByRole('link', { name: '14 gün ücretsiz deneyin' });
+  expect(deneme.map((a) => a.getAttribute('href'))).toEqual(['/ucretsiz-dene', '/ucretsiz-dene', '/ucretsiz-dene']);
   expect(screen.getByRole('link', { name: 'Müşteri gibi deneyin' }).getAttribute('href')).toBe('#dene');
   expect(screen.getByRole('link', { name: 'Gizlilik' }).getAttribute('href')).toBe('/gizlilik');
 });

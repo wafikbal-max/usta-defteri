@@ -28,7 +28,7 @@ $$;
 
 create or replace function dukkan_aktif_mi(p_dukkan uuid) returns boolean
   language sql stable security definer set search_path = public as $$
-  select coalesce((select abonelik_durumu = 'aktif' from dukkanlar where id = p_dukkan), false)
+  select coalesce((select abonelik_durumu = 'aktif' and (deneme_bitis is null or deneme_bitis > now()) from dukkanlar where id = p_dukkan), false)
 $$;
 
 create or replace function platform_yoneticisi_mi() returns boolean
@@ -474,9 +474,13 @@ create or replace function dukkan_korunan_alanlar() returns trigger
   language plpgsql set search_path = public as $$ -- invoker: current_user istemci mi (authenticated) yoksa güvenilir fonksiyon mu ayırt edilir
 begin
   if current_user = 'authenticated' and not platform_yoneticisi_mi() and (
-       new.abonelik_durumu is distinct from old.abonelik_durumu or new.kod is distinct from old.kod or
+       new.abonelik_durumu is distinct from old.abonelik_durumu or new.deneme_bitis is distinct from old.deneme_bitis or new.kod is distinct from old.kod or
        new.is_emri_sayaci is distinct from old.is_emri_sayaci or new.is_emri_yili is distinct from old.is_emri_yili) then
     raise exception 'korunan_alan';
+  end if;
+  -- dukkanlar'da dukkan_id yok, abonelik tetikleyicisi buraya bağlanmaz
+  if current_user = 'authenticated' and not platform_yoneticisi_mi() and not dukkan_aktif_mi(old.id) then
+    raise exception 'abonelik_pasif';
   end if;
   return new;
 end $$;

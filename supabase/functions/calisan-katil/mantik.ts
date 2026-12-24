@@ -67,6 +67,7 @@ export async function calisanKatil(
     await b.davetiKullan(eposta, kod, kullaniciId);
   } catch (e) {
     if (hataMi(e, 'davet_gecersiz')) return hata(400, 'davet_gecersiz');
+    if (hataMi(e, 'abonelik_pasif')) return hata(403, 'abonelik_pasif');
     throw e;
   }
   return { durum: 200, govde: { eposta } };

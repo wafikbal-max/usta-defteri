@@ -18,6 +18,7 @@ import { DukkanSec } from './giris/DukkanSec';
 import { CalisanlarSayfasi } from './panel/CalisanlarSayfasi';
 import { GirissizEkran } from './giris/GirissizEkran';
 import { MusteriBekleme } from './giris/MusteriBekleme';
+import { UcretsizDene } from './giris/UcretsizDene';
 import { OturumSaglayici, useOturum } from './giris/oturum';
 import { GirisAnimasyonu } from './giris/GirisAnimasyonu';
 import { useGenisEkran } from './hooks/useGenisEkran';
@@ -38,6 +39,7 @@ import { RozetSaglayici, useRozetSorgusu, type Rozetler } from './panel/rozetler
 import type { ReactNode } from 'react';
 import { FeedbackProvider } from './ui/feedback';
 import { TabBar } from './ui/Layout';
+import { DenemeSeridi } from './ui/DenemeSeridi';
 import { YaklasanlarSayfasi } from './screens/yaklasanlar/YaklasanlarSayfasi';
 import s from './App.module.css';
 
@@ -55,7 +57,9 @@ export function App() {
           <Route path="/takip/:token" element={<TrackingScreen />} />
           {/* Girişsiz: çalışan davet koduyla katılır */}
           <Route path="/calisan-katil" element={<CalisanKatil />} />
-          {/* Girişsiz: demo formunun gizlilik metni */}
+          {/* Girişsiz (yalnız web): 14 günlük ücretsiz deneme */}
+          <Route path="/ucretsiz-dene" element={<UcretsizDene />} />
+          {/* Girişsiz: demo formu ve deneme kaydının gizlilik metni */}
           <Route path="/gizlilik" element={<Suspense fallback={<div />}><GizlilikSayfasi /></Suspense>} />
 
           {/* Diğer her şey oturum durumuna göre: demo/usta → uygulama, değilse giriş ekranları */}
@@ -121,6 +125,7 @@ function Kabuk() {
   const r = useRozetSorgusu();
   return (
     <RozetSaglayici deger={r}>
+      <DenemeSeridi />
       {genis ? <PanelKabugu rozetler={{ '/is-emirleri': r.isEmirleri, '/talepler': r.talepler, '/randevular': r.randevular }} /> : <AppShell rozetler={r} />}
     </RozetSaglayici>
   );

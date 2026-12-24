@@ -398,6 +398,8 @@ begin
    where id = calisan_davet_eslesen(v_eposta, p_kod) and kullanildi is null and son_kullanma > now()
   returning * into v_davet;
   if v_davet.id is null then raise exception 'davet_gecersiz'; end if;
+  -- service_role çağırır, abonelik tetikleyicisi devreye girmez. Hata kodun tüketilmesini de geri alır.
+  if not dukkan_aktif_mi(v_davet.dukkan_id) then raise exception 'abonelik_pasif'; end if;
   insert into dukkan_uyeleri (dukkan_id, kullanici_id, rol, kasa_gorur, aktif, ad)
     values (v_davet.dukkan_id, p_kullanici, 'calisan', v_davet.kasa_gorur, true, v_davet.ad)
   on conflict (dukkan_id, kullanici_id) do update

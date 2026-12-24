@@ -13,7 +13,7 @@ export const VERI_SORUMLUSU = { unvan: '', adres: '', eposta: ILETISIM.eposta };
 
 const Alan = ({ deger, ad }: { deger: string; ad: string }) => (deger ? <>{deger}</> : <mark>Doldurulacak: {ad}</mark>);
 
-/** Demo talebi formunun KVKK aydınlatma metni (taslak; yalnız tanıtım sayfasındaki formu kapsar). */
+/** KVKK aydınlatma metni (taslak): demo talebi formu ve ücretsiz deneme kaydı. */
 export function GizlilikSayfasi() {
   return (
     <div className={t.sayfa}>
@@ -25,10 +25,11 @@ export function GizlilikSayfasi() {
         </div>
       </header>
       <main className={`${t.kap} ${s.metin}`}>
-        <h1>Demo talebi gizlilik metni</h1>
+        <h1>Gizlilik metni</h1>
         <p>
           Bu metin, wafmobil tanıtım sayfasındaki “Demo isteyin” formuna yazdığınız bilgileri 6698 sayılı Kişisel Verilerin
-          Korunması Kanunu (KVKK) kapsamında nasıl kullandığımızı anlatır. Son güncelleme: 22 Aralık 2026.
+          Korunması Kanunu (KVKK) kapsamında nasıl kullandığımızı anlatır. Ücretsiz deneme kaydı için aşağıdaki ayrı
+          bölüme bakın. Son güncelleme: 24 Aralık 2026.
         </p>
 
         <h2>Veri sorumlusu</h2>
@@ -62,6 +63,16 @@ export function GizlilikSayfasi() {
 
         <h2>Ne kadar saklanır?</h2>
         <p>Demo talepleri 12 ay saklanır, sonra silinir. Daha önce silinmesini isteyebilirsiniz.</p>
+
+        <h2>Ücretsiz deneme kaydı</h2>
+        <ul>
+          <li>Aldıklarımız: dükkânın adı, adınız soyadınız, cep telefonunuz, iliniz, e-postanız ve şifreniz (şifre geri okunamaz biçimde saklanır).</li>
+          <li>Neden: dükkân hesabınızı açmak ve programı kullandırmak (KVKK madde 5/2-c). Telefon, her numaraya tek deneme vermek için de kullanılır.</li>
+          <li>Ne kadar: hesabınız silinene kadar. Telefon numaranız, tek deneme kuralı için dükkân silinse de saklanır.</li>
+          <li>Silinmesini isterseniz telefon numaranız dahil sileriz.</li>
+          <li>Nerede: Supabase altyapısında, Avrupa Birliği’ndeki (Frankfurt) sunucularda (KVKK madde 9 kapsamında yurt dışına aktarım).</li>
+          <li>IP adresinizin geri çevrilemeyen özeti yalnız art arda gelen istekleri sınırlamak için kısa süre tutulur.</li>
+        </ul>
 
         <h2>Haklarınız</h2>
         <p>

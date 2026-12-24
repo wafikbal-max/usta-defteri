@@ -64,7 +64,8 @@ create policy talep_medya_yukle on storage.objects for insert to authenticated
 drop policy if exists talep_medya_sil on storage.objects;
 create policy talep_medya_sil on storage.objects for delete to authenticated
   using (bucket_id = 'talep-medya' and talep_medya_erisimi(name)
-         and (owner = auth.uid() or dukkan_uyesi_mi((talep_medya_klasoru(name)).o_dukkan)));
+         and (owner = auth.uid() or (dukkan_uyesi_mi((talep_medya_klasoru(name)).o_dukkan)
+                                     and dukkan_aktif_mi((talep_medya_klasoru(name)).o_dukkan))));
 
 -- Ücretsiz planda 1 GB: panelde doluluk göstergesi için (yalnız sahip)
 create or replace function medya_kullanimi(p_dukkan uuid) returns jsonb

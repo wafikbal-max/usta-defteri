@@ -35,7 +35,8 @@ export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim })
             <a href="#sss">Sorular</a>
           </nav>
           <button type="button" className={s.girisDugmesi} onClick={() => git('/giris')}>Usta girişi</button>
-          <button type="button" className={s.demoDugmesi} onClick={demoIste}>Demo isteyin</button>
+          <button type="button" className={`${s.girisDugmesi} ${s.ustDemo}`} onClick={demoIste}>Demo isteyin</button>
+          <Link className={s.demoDugmesi} to="/ucretsiz-dene">14 gün ücretsiz deneyin</Link>
         </div>
       </header>
 
@@ -51,7 +52,8 @@ export function TanitimSayfasi({ iletisim = ILETISIM }: { iletisim?: Iletisim })
           <div className={s.kap}>
             <h2 id="kapanis-baslik" className={s.kapanisBaslik}>{KAPANIS.baslik}</h2>
             <div className={s.kapanisEylem}>
-              <button type="button" className={`${s.dugme} ${s.amber}`} onClick={demoIste}>Demo isteyin</button>
+              <Link className={`${s.dugme} ${s.amber}`} to="/ucretsiz-dene">14 gün ücretsiz deneyin</Link>
+              <button type="button" className={`${s.dugme} ${s.cizgili}`} onClick={demoIste}>Demo isteyin</button>
               <button type="button" className={`${s.dugme} ${s.cizgili}`} onClick={() => git('/giris')}>
                 Hesabım var, giriş yap
               </button>

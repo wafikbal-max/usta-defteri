@@ -1,4 +1,4 @@
--- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → bakim → demo → izinler (hepsi).
+-- Usta Defteri: en son çalışan izin dosyası. Sıra: sema → guvenlik → islemler → uygulama → giris → panel → talep → medya → kayit → aktarim → bakim → demo → deneme → izinler (hepsi).
 -- anon hiçbir tabloya ve fonksiyona erişemez; yalnız aşağıda açıkça izin verilenler.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
@@ -89,3 +89,7 @@ revoke execute on function arac_km_ozeti(uuid, date) from authenticated;
 revoke all on demo_talepleri, demo_istek_sayaci from authenticated;
 revoke execute on function demo_talebi_kaydet(text, jsonb) from authenticated;
 revoke execute on function demo_eskileri_sil() from authenticated;
+-- Ücretsiz deneme (deneme.sql): yalnız Edge Function dukkan-ac (service_role); tablolara istemci hiç dokunmaz
+revoke all on deneme_kayitlari, deneme_istek_sayaci from authenticated;
+revoke execute on function deneme_istek_say(text) from authenticated;
+revoke execute on function deneme_dukkani_ac(uuid, jsonb) from authenticated;

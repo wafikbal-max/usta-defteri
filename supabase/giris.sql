@@ -8,7 +8,8 @@
 create or replace function uyeliklerim() returns jsonb
   language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-           'dukkanId', d.id, 'dukkanAdi', d.ad, 'dukkanKodu', d.kod, 'rol', u.rol, 'kasaGorur', u.kasa_gorur, 'ad', u.ad
+           'dukkanId', d.id, 'dukkanAdi', d.ad, 'dukkanKodu', d.kod, 'rol', u.rol, 'kasaGorur', u.kasa_gorur, 'ad', u.ad,
+           'denemeBitis', to_char(d.deneme_bitis at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
          ) order by d.ad, d.id), '[]'::jsonb)
     from dukkan_uyeleri u
     join dukkanlar d on d.id = u.dukkan_id

@@ -15,7 +15,8 @@ export const DURUM_GECILEMEZ = 'Bu duruma buradan geçilemez.';
 /** SQL `raise exception 'anahtar'` anahtarı → kullanıcıya gösterilecek Türkçe metin. Sonraki görevler ekler. */
 const ANAHTAR_METINLERI: Record<string, string> = {
   yetki_yok: 'Bu işlem için yetkiniz yok.',
-  abonelik_pasif: 'Aboneliğiniz pasif. Kayıtları görebilirsiniz ama değiştiremezsiniz.',
+  davet_siniri: 'Deneme süresinde günde en çok 10 davet gönderilebilir. Yarın tekrar deneyin.',
+  abonelik_pasif: 'Aboneliğiniz pasif ya da deneme süreniz bitti. Kayıtları görebilirsiniz ama değiştiremezsiniz.',
   dukkan_degistirilemez: 'Kayıt başka bir dükkâna taşınamaz.',
   is_emri_kilitli: 'Teslim edilmiş iş emri değiştirilemez.',
   kasa_yetkisi_yok: 'Kasa yetkiniz yok.',

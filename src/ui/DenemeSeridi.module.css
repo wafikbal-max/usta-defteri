@@ -1,0 +1,23 @@
+.serit,
+.bitti {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  font-weight: 600;
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+.bitti {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.serit a,
+.bitti a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: inherit;
+}

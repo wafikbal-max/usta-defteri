@@ -84,6 +84,8 @@
 }
 
 .gezinti { display: none; }
+.girisDugmesi,
+.gezinti a { white-space: nowrap; }
 .gezinti a {
   display: inline-flex;
   align-items: center;
@@ -105,6 +107,9 @@
   font-weight: 700;
 }
 .demoDugmesi {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   min-height: 44px;
   padding: 0 16px;
   border: 0;
@@ -146,7 +151,7 @@
 .cizgili { border: 2px solid var(--marka-gok); background: transparent; color: var(--surface); }
 .cizgili:hover { background: var(--lacivert-acik); }
 
-.cerceve { border: 2px solid var(--lacivert); color: var(--lacivert); }
+.cerceve { border: 2px solid var(--lacivert); background: transparent; color: var(--lacivert); }
 .cerceve:hover { background: var(--marka-krem); }
 
 /* ---- Bölüm başlıkları ---- */
@@ -217,12 +222,17 @@
   .ust .kap { min-height: 72px; }
 }
 
+/* Orta genişlikte gezinti + üç düğme sığmaz; demo düğmesi açılışta var */
+@media (max-width: 1240px) {
+  .ustDemo { display: none; }
+}
+
 /* Telefonda logo, giriş ve demo tek satıra sığar; en dar ekranda demo düğmesi hemen alttaki açılışta kalır */
 @media (max-width: 560px) {
   .ust .kap { gap: 8px; }
   .ust .logo { height: 30px; margin-right: auto; }
   .girisDugmesi { padding: 0 8px; border-color: transparent; font-size: 0.95rem; }
-  .demoDugmesi { padding: 0 12px; font-size: 0.95rem; }
+  .demoDugmesi { padding: 0 10px; font-size: 0.85rem; line-height: 1.15; text-align: center; }
 }
 @media (max-width: 350px) {
   .demoDugmesi { display: none; }

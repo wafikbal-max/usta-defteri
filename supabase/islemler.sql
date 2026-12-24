@@ -16,6 +16,11 @@ begin
   -- Müşteri satırını kilitle: paralel davet üretimi tek geçerli kod bırakır
   select dukkan_id into v_dukkan from musteriler where id = p_musteri for update;
   if v_dukkan is null or not dukkan_uyesi_mi(v_dukkan) then raise exception 'yetki_yok'; end if;
+  -- Deneme dükkânında günde en çok 10 davet: ücretsiz hesapla başkasının numarası toplu sahiplenilmesin
+  if exists (select 1 from dukkanlar where id = v_dukkan and deneme_bitis is not null)
+     and (select count(*) from davetler where dukkan_id = v_dukkan and olusturma > now() - interval '24 hours') >= 10 then
+    raise exception 'davet_siniri';
+  end if;
   update davetler set son_kullanma = least(son_kullanma, now())
     where musteri_id = p_musteri and kullanildi is null and son_kullanma > now();
   v_kod := lpad((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000)::text, 6, '0');

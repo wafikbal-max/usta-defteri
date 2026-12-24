@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { totals } from '../../domain/money';
 import { formatMoney } from '../../lib/format';
@@ -56,7 +57,8 @@ export function AcilisSahnesi({ demoIste }: { demoIste: () => void }) {
           <div className={s.metin}>
             <p>{ACILIS.metin}</p>
             <div className={s.eylem}>
-              <button type="button" className={`${t.dugme} ${t.lacivert}`} onClick={demoIste}>Demo isteyin</button>
+              <Link className={`${t.dugme} ${t.lacivert}`} to="/ucretsiz-dene">14 gün ücretsiz deneyin</Link>
+              <button type="button" className={`${t.dugme} ${t.cerceve}`} onClick={demoIste}>Demo isteyin</button>
               <a className={`${t.dugme} ${t.cerceve}`} href="#dene">Müşteri gibi deneyin</a>
             </div>
             <p className={s.not}>{ACILIS.not}</p>

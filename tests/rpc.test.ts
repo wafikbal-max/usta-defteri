@@ -5,7 +5,7 @@ import { sqlHatasiniCevir, supabaseRpc } from '../src/data/supabase/rpc';
 describe('sqlHatasiniCevir', () => {
   it.each([
     ['yetki_yok', 'Bu işlem için yetkiniz yok.'],
-    ['abonelik_pasif', 'Aboneliğiniz pasif. Kayıtları görebilirsiniz ama değiştiremezsiniz.'],
+    ['abonelik_pasif', 'Aboneliğiniz pasif ya da deneme süreniz bitti. Kayıtları görebilirsiniz ama değiştiremezsiniz.'],
     ['is_emri_kilitli', 'Teslim edilmiş iş emri değiştirilemez.'],
     ['kasa_yetkisi_yok', 'Kasa yetkiniz yok.'],
     ['plaka_kayitli', 'Bu plaka zaten kayıtlı.'],
