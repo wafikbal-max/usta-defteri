@@ -6,10 +6,14 @@ import t from './tanitim.module.css';
 import s from './gizlilik.module.css';
 
 /**
- * Veri sorumlusunun gerçek bilgileri. YAYINDAN ÖNCE DOLDURULACAK (e-posta: iletisim.ts).
+ * Veri sorumlusunun gerçek bilgileri (adres wafextr.com gizlilik sayfasındakiyle aynı; e-posta: iletisim.ts).
  * Boş kalan alan sayfada "Doldurulacak" diye işaretli görünür; tahminle doldurmayın.
  */
-export const VERI_SORUMLUSU = { unvan: '', adres: '', eposta: ILETISIM.eposta };
+export const VERI_SORUMLUSU = {
+  unvan: 'Muhammed İkbal Bağış (wafmobil)',
+  adres: 'Çarşı Mah. Üçkuyular Cad. No: 5 Bodrum / Muğla',
+  eposta: ILETISIM.eposta,
+};
 
 const Alan = ({ deger, ad }: { deger: string; ad: string }) => (deger ? <>{deger}</> : <mark>Doldurulacak: {ad}</mark>);
 

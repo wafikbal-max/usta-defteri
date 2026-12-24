@@ -120,9 +120,11 @@ describe('demo formu', () => {
   });
 });
 
-it('gizlilik metni: boş veri sorumlusu alanları işaretli', () => {
+it('gizlilik metni: veri sorumlusu dolu, "Doldurulacak" işareti yok', () => {
   render(h(MemoryRouter, null, h(GizlilikSayfasi)));
-  expect(screen.getAllByText(/^Doldurulacak:/)).toHaveLength(Object.values(VERI_SORUMLUSU).filter((v) => !v).length);
+  expect(Object.values(VERI_SORUMLUSU).every(Boolean)).toBe(true);
+  expect(screen.queryAllByText(/^Doldurulacak:/)).toHaveLength(0);
+  screen.getByText(/Muhammed İkbal Bağış/);
 });
 
 it('bütün bölümler ve Yakında etiketleri görünür', () => {
